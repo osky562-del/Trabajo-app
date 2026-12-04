@@ -2961,10 +2961,15 @@
           toast('⚠️ Usuario no autorizado');
           var err = new Error('blocked'); err.handled = true; throw err;
         }
-        // 3. Leer el PIN (las reglas permiten leer pin con solo auth)
-        return db.ref('usuarios/' + pendingKey + '/pin').once('value');
-      }).then(function (snap) {
-        if (snap.exists()) {
+        // 3. ¿Tiene ya PIN? El PIN no se puede leer desde el navegador: las reglas
+        //    solo dejan leer 'pinExiste/NOMBRE' si ese usuario ya tiene PIN (devuelve
+        //    vacío) y dan PERMISSION_DENIED si todavía no lo tiene.
+        return db.ref('pinExiste/' + pendingKey).once('value').then(function () { return true; }, function (e) {
+          if (esPermisoDenegado(e)) return false;
+          throw e;
+        });
+      }).then(function (tienePin) {
+        if (tienePin) {
           pinMode = 'check';
           document.getElementById('pinTitle').textContent = 'INTRODUCE TU CLAVE';
           document.getElementById('pinHint').textContent = 'Introduce tu clave de 4 dígitos para entrar';
@@ -2980,6 +2985,10 @@
         console.error('Error auth/login:', err);
         toast('⚠️ Error de conexión. Reintenta.');
       });
+    }
+
+    function esPermisoDenegado(e) {
+      return !!e && String((e.code || '') + ' ' + (e.message || '')).toUpperCase().indexOf('PERMISSION_DENIED') !== -1;
     }
 
     function backStep1() {
@@ -3018,17 +3027,8 @@
 
     function procesarPin() {
       if (pinMode === 'check') {
-        // Verificar PIN contra Firebase
-        db.ref('usuarios/' + pendingKey + '/pin').once('value', function (snap) {
-          var stored = snap.val();
-          if (stored === pinBuffer) {
-            entrarApp();
-          } else {
-            pinError();
-            document.getElementById('pinHint').textContent = 'Clave incorrecta. Inténtalo de nuevo.';
-            pinBuffer = '';
-          }
-        });
+        // El PIN lo comprueba Firebase (reglas): entrarApp solo funciona si coincide
+        entrarApp(pinBuffer);
       } else if (pinMode === 'set') {
         // Guardar primer PIN y pedir confirmación
         pinTemp = pinBuffer;
@@ -3039,9 +3039,15 @@
         updatePinDots();
       } else if (pinMode === 'confirm') {
         if (pinBuffer === pinTemp) {
-          // Guardar PIN en Firebase (hash simple)
-          db.ref('usuarios/' + pendingKey + '/pin').set(pinBuffer);
-          entrarApp();
+          // Guardar el PIN nuevo y, cuando esté guardado, entrar con él
+          var nuevoPin = pinBuffer;
+          db.ref('usuarios/' + pendingKey + '/pin').set(nuevoPin).then(function () {
+            entrarApp(nuevoPin);
+          }).catch(function (err) {
+            console.error('Error creando clave:', err);
+            toast('⚠️ No se pudo crear la clave. Reintenta.');
+            backStep1();
+          });
         } else {
           pinError();
           document.getElementById('pinHint').textContent = 'Las claves no coinciden. Empieza de nuevo.';
@@ -3052,12 +3058,14 @@
       }
     }
 
-    function entrarApp() {
-      currentUser = pendingKey;
-      // Vincular auth UID con el usuario en userMap (después de verificar PIN)
+    function entrarApp(pin) {
+      // Vincular esta sesión con el usuario. Las reglas de Firebase solo aceptan
+      // esta escritura si el PIN coincide con el guardado: un PIN incorrecto
+      // devuelve PERMISSION_DENIED y la sesión no puede leer ni escribir nada.
       var uid = auth.currentUser.uid;
       var mapRef = db.ref('userMap/' + uid);
-      mapRef.set(pendingKey).then(function () {
+      mapRef.set({ u: pendingKey, p: pin }).then(function () {
+        currentUser = pendingKey;
         localStorage.setItem('FTP_USER', pendingUser);
         localStorage.setItem('FTP_KEY', pendingKey);
         document.getElementById('login-screen').style.display = 'none';
@@ -3070,6 +3078,11 @@
         limpiarFotosAntiguas();
         initAdminPanel();
       }).catch(function (err) {
+        if (esPermisoDenegado(err)) {
+          pinError();
+          document.getElementById('pinHint').textContent = 'Clave incorrecta. Inténtalo de nuevo.';
+          return;
+        }
         console.error('Error vinculando usuario:', err);
         toast('⚠️ Error al entrar. Reintenta.');
       });
@@ -3117,7 +3130,7 @@
         var activo = lista[k] === true;
         var esAdmin = (k === ADMIN_KEY);
         return '<div style="display:flex;align-items:center;gap:8px;padding:7px 4px;border-bottom:1px solid var(--border);">'
-          + '<span style="flex:1;font-size:.8rem;">' + (esAdmin ? '🛡️ ' : '👤 ') + k + '</span>'
+          + '<span style="flex:1;font-size:.8rem;">' + (esAdmin ? '🛡️ ' : '👤 ') + esc(k) + '</span>'
           + '<span style="font-size:.6rem;font-weight:700;color:' + (activo ? 'var(--ok)' : 'var(--danger)') + ';">' + (activo ? 'PERMITIDO' : 'BLOQUEADO') + '</span>'
           + (esAdmin ? '' :
             '<button class="sm-btn" onclick="admToggle(\'' + k + '\',' + (!activo) + ')" style="font-size:.65rem;">' + (activo ? '🚫 Bloquear' : '✅ Permitir') + '</button>'
@@ -3175,6 +3188,7 @@
       jornadasRef = db.ref('usuarios/' + currentUser + '/viajes');
       jornadasRef.on('value', function (snap) {
         var v = snap.val(); datos = v ? Object.values(v) : [];
+        datos = datos.filter(function (d) { return d && /^\d{4}-\d{2}-\d{2}$/.test(d.start || ''); });
         if (cal) { cal.removeAllEvents(); cal.addEventSource(datos); }
         updDietas();
         repintarCal();
@@ -3750,11 +3764,11 @@
     function elimRuta(i) { misRutas.splice(i, 1); db.ref('usuarios/' + currentUser + '/rutas').set(misRutas); }
     function paintRutas() {
       document.getElementById('rutasL').innerHTML = misRutas.map(function (r, i) {
-        return '<div class="ri"><span>' + r + '</span><button class="btn-del" onclick="elimRuta(' + i + ')">×</button></div>';
+        return '<div class="ri"><span>' + esc(r) + '</span><button class="btn-del" onclick="elimRuta(' + i + ')">×</button></div>';
       }).join('');
     }
     function buildSelR() {
-      document.getElementById('selR').innerHTML = misRutas.map(function (r) { return '<option value="' + r + '">' + r + '</option>'; }).join('');
+      document.getElementById('selR').innerHTML = misRutas.map(function (r) { return '<option value="' + esc(r) + '">' + esc(r) + '</option>'; }).join('');
     }
 
     /* ════════════════════════════════════════════
@@ -3843,10 +3857,10 @@
               ? '<span style="display:inline-flex;align-items:center;gap:3px;font-size:.6rem;padding:1px 6px;border-radius:8px;background:rgba(255,140,0,.15);color:#ff8c00;border:1px solid rgba(255,140,0,.4);margin-left:6px;" title="Festivo trabajado">🎉 Festivo</span>'
               : '';
             return '<div class="card ct-' + tp + '">'
-              + '<div class="cr1"><span class="c-dt">📅 ' + e.start.split('-').reverse().join('/') + icoFotos + icoFest + '</span><span class="c-tp" style="color:' + cx[tp] + '">' + e.title + '</span></div>'
-              + (p.ruta ? '<div class="c-ru">📍 ' + p.ruta + '</div>' : '')
-              + ([p.t1, p.t2, p.r1, p.r2].filter(Boolean).length ? '<div class="c-ti">' + [p.t1, p.t2, p.r1, p.r2].filter(Boolean).join(' · ') + '</div>' : '')
-              + (p.obs ? '<div class="c-ob">💬 ' + p.obs + '</div>' : '')
+              + '<div class="cr1"><span class="c-dt">📅 ' + e.start.split('-').reverse().join('/') + icoFotos + icoFest + '</span><span class="c-tp" style="color:' + cx[tp] + '">' + esc(e.title) + '</span></div>'
+              + (p.ruta ? '<div class="c-ru">📍 ' + esc(p.ruta) + '</div>' : '')
+              + ([p.t1, p.t2, p.r1, p.r2].filter(Boolean).length ? '<div class="c-ti">' + [p.t1, p.t2, p.r1, p.r2].filter(Boolean).map(esc).join(' · ') + '</div>' : '')
+              + (p.obs ? '<div class="c-ob">💬 ' + esc(p.obs) + '</div>' : '')
               + '<div class="hist-actions">'
               + '<button class="hist-btn" onclick="irAJornada(\'' + e.start + '\')">📋 Jornada</button>'
               + '</div>'
@@ -3862,7 +3876,12 @@
     function updStats() { updDietas(); updStatsGlobal(); updStatsMatriculas(); }
 
     /* ── Buscador por matrícula ── */
-    function normMat(s) { return (s || '').toString().toUpperCase().replace(/\s+/g, '').trim(); }
+    // Matrícula normalizada: solo letras y números (nada que pueda ser código)
+    function normMat(s) { return (s || '').toString().toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+    // Escapa texto escrito por el usuario antes de meterlo en el HTML
+    function esc(s) {
+      return (s == null ? '' : String(s)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
 
     function matriculasUnicas() {
       var set = {};
@@ -3911,7 +3930,7 @@
       var todas = matriculasUnicas();
       var exact = todas.indexOf(q) !== -1;
       var match = todas.filter(function (m) { return m.indexOf(q) !== -1; });
-      if (!match.length) { cont.innerHTML = '<div style="color:var(--text2);font-size:.72rem;padding:8px 2px;">Sin resultados para "' + q + '"</div>'; return; }
+      if (!match.length) { cont.innerHTML = '<div style="color:var(--text2);font-size:.72rem;padding:8px 2px;">Sin resultados para "' + esc(q) + '"</div>'; return; }
       if (!exact && match.length > 1) {
         cont.innerHTML = '<div style="font-size:.64rem;color:var(--text2);margin-bottom:5px;">' + match.length + ' coincidencias — toca una:</div>'
           + '<div style="display:flex;flex-wrap:wrap;gap:6px;">'
@@ -3952,10 +3971,10 @@
         if (u.km > 0) linea2.push('🛣 ' + u.km + ' km');
         if (u.horas > 0) linea2.push('⏱ ' + hNum(u.horas));
         return '<div class="mat-row">'
-          + '<div class="mat-r1"><span>' + cico + ' ' + fdmy(u.fecha) + '</span>' + (u.pareja ? '<span class="mat-par">↔ ' + u.pareja + '</span>' : '') + '</div>'
-          + (u.ruta ? '<div class="mat-ruta">📍 ' + u.ruta + '</div>' : '')
+          + '<div class="mat-r1"><span>' + cico + ' ' + fdmy(u.fecha) + '</span>' + (u.pareja ? '<span class="mat-par">↔ ' + esc(u.pareja) + '</span>' : '') + '</div>'
+          + (u.ruta ? '<div class="mat-ruta">📍 ' + esc(u.ruta) + '</div>' : '')
           + (linea2.length ? '<div class="mat-r2">' + linea2.join(' · ') + '</div>' : '')
-          + (u.obs ? '<div class="mat-obs">💬 ' + u.obs + '</div>' : '')
+          + (u.obs ? '<div class="mat-obs">💬 ' + esc(u.obs) + '</div>' : '')
           + '</div>';
       }).join('');
       cont.innerHTML = html;
