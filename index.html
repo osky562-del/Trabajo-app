@@ -2616,6 +2616,10 @@
     firebase.initializeApp(firebaseConfig);
     var db = firebase.database();
     var auth = firebase.auth();
+    // La sesión de Firebase dura solo mientras la pestaña/app está abierta: al
+    // cerrarla hay que volver a poner la clave de verdad (no queda una sesión
+    // vinculada en el equipo).
+    var authListo = auth.setPersistence(firebase.auth.Auth.Persistence.SESSION).catch(function (e) { console.warn('Persistencia de sesión no disponible:', e); });
     var storage = firebase.storage();</script>
 
   <!-- LOGIN -->
@@ -2737,12 +2741,12 @@
         <button type="button" class="sm-btn" id="btnOcrFotos" onclick="analizarFotosDelDia()" style="width:100%;margin-bottom:4px;">🔍 Leer matrículas de las fotos</button>
         <div style="font-size:11px;color:var(--text2);text-align:center;margin-bottom:8px;line-height:1.3;">💡 Una foto separada de cada matrícula (cerca, llenando el frame)</div>
         <div class="form-grid" style="margin-bottom:9px;">
-          <div><label class="flbl">T1</label><input type="text" id="fT1" placeholder="1234 ABC"></div>
-          <div><label class="flbl">T2</label><input type="text" id="fT2" placeholder="1234 ABC"></div>
-          <div><label class="flbl">R1</label><input type="text" id="fR1" placeholder="1234 ABC"></div>
-          <div><label class="flbl">R2</label><input type="text" id="fR2" placeholder="1234 ABC"></div>
+          <div><label class="flbl">T1</label><input type="text" id="fT1" placeholder="1234 ABC" maxlength="10"></div>
+          <div><label class="flbl">T2</label><input type="text" id="fT2" placeholder="1234 ABC" maxlength="10"></div>
+          <div><label class="flbl">R1</label><input type="text" id="fR1" placeholder="1234 ABC" maxlength="100"></div>
+          <div><label class="flbl">R2</label><input type="text" id="fR2" placeholder="1234 ABC" maxlength="100"></div>
         </div>
-        <div class="fgrp"><label class="flbl">Observaciones</label><textarea id="fObs" rows="2" placeholder="Notas..."></textarea></div>
+        <div class="fgrp"><label class="flbl">Observaciones</label><textarea id="fObs" rows="2" placeholder="Notas..." maxlength="500"></textarea></div>
         <button class="btn-primary" onclick="guardarJ()">☁️ GUARDAR EN LA NUBE</button>
       </div>
     </div>
@@ -2795,14 +2799,14 @@
     <div class="tab-content" id="tab-conf">
       <div class="panel">
         <div class="panel-hd">🛣 Mis rutas</div>
-        <div class="add-row"><input type="text" id="nri" placeholder="Nueva ruta..."><button class="btn-add" onclick="addRuta()">+</button></div>
+        <div class="add-row"><input type="text" id="nri" maxlength="100" placeholder="Nueva ruta..."><button class="btn-add" onclick="addRuta()">+</button></div>
         <div id="rutasL"></div>
       </div>
       <div class="panel">
         <div class="panel-hd">👤 Datos del conductor</div>
         <div class="form-grid" style="gap:7px;">
-          <div><label class="flbl" style="display:block;margin-bottom:4px;">Nombre</label><input type="text" id="cfgN" placeholder="Tu nombre" oninput="saveCfg()"></div>
-          <div><label class="flbl" style="display:block;margin-bottom:4px;">Empresa</label><input type="text" id="cfgC" placeholder="Empresa" oninput="saveCfg()"></div>
+          <div><label class="flbl" style="display:block;margin-bottom:4px;">Nombre</label><input type="text" id="cfgN" placeholder="Tu nombre" maxlength="100" oninput="saveCfg()"></div>
+          <div><label class="flbl" style="display:block;margin-bottom:4px;">Empresa</label><input type="text" id="cfgC" placeholder="Empresa" maxlength="100" oninput="saveCfg()"></div>
         </div>
         <p style="font-size:.65rem;color:var(--text2);margin-top:6px;">La matrícula y ruta se registran cada día en la jornada.</p>
       </div>
@@ -2941,6 +2945,10 @@
       // Lista de respaldo — solo se usa si la lista en Firebase aún no existe
       var allowedUsersFallback = ["BRANA", "BRAÑA", "OSCAR", "PEDRO", "IVAN", "GUSTAVO", "GUSTAVO TERENTE", "CHEMA", "AGUSTIN", "AGUSTÍN", "RIVERA"];
 
+      if (conectando) return; // ya hay un intento en marcha
+      conectando = true;
+      var avisoCon = setTimeout(function () { toast('📡 Sin conexión — esperando a la red…'); }, 8000);
+
       pendingUser = n;
       pendingKey = sanitizeKey(n);
 
@@ -2949,7 +2957,7 @@
       updatePinDots();
 
       // 1. Autenticar anónimamente con Firebase Auth
-      var authPromise = auth.currentUser ? Promise.resolve() : auth.signInAnonymously();
+      var authPromise = authListo.then(function () { return auth.currentUser ? null : auth.signInAnonymously(); });
       authPromise.then(function () {
         // 2. Comprobar si el usuario está en la lista de permitidos (gestionada
         //    por el admin). Si la lectura falla (reglas sin actualizar) → null.
@@ -2985,8 +2993,12 @@
         if (err && err.handled) return; // usuario bloqueado — ya se avisó con toast
         console.error('Error auth/login:', err);
         toast('⚠️ Error de conexión. Reintenta.');
-      });
+      }).then(function () { conectando = false; clearTimeout(avisoCon); });
     }
+
+    var conectando = false;  // goStep2 en marcha
+    var entrando = false;    // comprobación de clave en marcha
+    var appIniciada = false; // la app ya se ha abierto (no iniciarla dos veces)
 
     function esPermisoDenegado(e) {
       return !!e && String((e.code || '') + ' ' + (e.message || '')).toUpperCase().indexOf('PERMISSION_DENIED') !== -1;
@@ -3000,7 +3012,7 @@
     }
 
     function pinPress(d) {
-      if (pinBuffer.length >= 4) return;
+      if (entrando || pinBuffer.length >= 4) return;
       pinBuffer += d;
       updatePinDots();
       if (pinBuffer.length === 4) {
@@ -3009,6 +3021,7 @@
     }
 
     function pinDel() {
+      if (entrando) return;
       pinBuffer = pinBuffer.slice(0, -1);
       updatePinDots();
     }
@@ -3063,9 +3076,18 @@
       // Vincular esta sesión con el usuario. Las reglas de Firebase solo aceptan
       // esta escritura si el PIN coincide con el guardado: un PIN incorrecto
       // devuelve PERMISSION_DENIED y la sesión no puede leer ni escribir nada.
+      if (entrando || appIniciada) return;
+      entrando = true;
+      var hint = document.getElementById('pinHint');
+      hint.textContent = 'Comprobando clave…';
+      var avisoRed = setTimeout(function () { hint.textContent = 'Sin conexión — esperando a la red…'; }, 8000);
+      function finIntento() { entrando = false; clearTimeout(avisoRed); }
       var uid = auth.currentUser.uid;
       var mapRef = db.ref('userMap/' + uid);
       mapRef.set({ u: pendingKey, p: pin }).then(function () {
+        finIntento();
+        if (appIniciada) return;
+        appIniciada = true;
         currentUser = pendingKey;
         localStorage.setItem('FTP_USER', pendingUser);
         localStorage.setItem('FTP_KEY', pendingKey);
@@ -3079,6 +3101,7 @@
         limpiarFotosAntiguas();
         initAdminPanel();
       }).catch(function (err) {
+        finIntento();
         if (esPermisoDenegado(err)) {
           pinError();
           document.getElementById('pinHint').textContent = 'Clave incorrecta. Inténtalo de nuevo.';
@@ -3092,7 +3115,13 @@
     function logout() {
       localStorage.removeItem('FTP_USER');
       localStorage.removeItem('FTP_KEY');
-      auth.signOut().finally(function () { location.reload(); });
+      // Borrar el vínculo sesión→conductor (lleva la clave); si no hay red, no esperar más de 3 s
+      var u = auth.currentUser;
+      var quitar = u ? db.ref('userMap/' + u.uid).remove().catch(function () { }) : Promise.resolve();
+      Promise.race([quitar, new Promise(function (r) { setTimeout(r, 3000); })])
+        .then(function () { return auth.signOut(); })
+        .catch(function () { })
+        .then(function () { location.reload(); });
     }
 
     /* ════════════════════════════════════════════
@@ -3244,7 +3273,7 @@
     }
     function saveCfg() {
       cfg = { name: document.getElementById('cfgN').value, company: document.getElementById('cfgC').value };
-      db.ref('usuarios/' + currentUser + '/cfg').set(cfg);
+      db.ref('usuarios/' + currentUser + '/cfg').set(cfg).catch(function (err) { console.error('Error guardando ajustes:', err); });
     }
     function loadCfg() {
       document.getElementById('cfgN').value = cfg.name || '';
@@ -3300,7 +3329,7 @@
       try {
         var ctx = await idbBkp('readwrite');
         return new Promise(function (resolve) {
-          var r = ctx.store.put(handle, 'bkpFile');
+          var r = ctx.store.put(handle, 'bkpFile_' + currentUser);
           r.onsuccess = function () { resolve(true); };
           r.onerror = function () { console.warn('Error guardando handle', r.error); resolve(false); };
         });
@@ -3310,7 +3339,7 @@
       try {
         var ctx = await idbBkp('readonly');
         return new Promise(function (resolve) {
-          var r = ctx.store.get('bkpFile');
+          var r = ctx.store.get('bkpFile_' + currentUser);
           r.onsuccess = function () { resolve(r.result || null); };
           r.onerror = function () { resolve(null); };
         });
@@ -3342,7 +3371,7 @@
     async function olvidarCarpetaBackup() {
       try {
         var ctx = await idbBkp('readwrite');
-        ctx.store.delete('bkpFile');
+        ctx.store.delete('bkpFile_' + currentUser);
         toast('🗑️ Carpeta olvidada — la próxima vez te pedirá una nueva');
       } catch (e) { toast('⚠️ No se pudo borrar'); }
     }
@@ -3352,7 +3381,7 @@
       guardarBackupLocal();
       var bkp = localStorage.getItem('FTP_FULL_BACKUP');
       // Nombre FIJO para que cada nuevo backup SOBRESCRIBA el anterior
-      var nombre = 'furgotrayler_backup.json';
+      var nombre = 'furgotrayler_backup_' + currentUser.replace(/[^A-Za-z0-9_-]/g, '_') + '.json';
       var blob = new Blob([bkp], { type: 'application/json' });
       var ocultarAviso = function () {
         var av = document.getElementById('bkpAviso');
@@ -3814,16 +3843,27 @@
     }
     function borrarJ() {
       if (!confirm('¿Borrar este día?')) return;
-      db.ref('usuarios/' + currentUser + '/viajes/' + currF).remove();
-      document.getElementById('dayForm').classList.remove('open');
-      toast('🗑 Borrado');
+      db.ref('usuarios/' + currentUser + '/viajes/' + currF).remove().then(function () {
+        document.getElementById('dayForm').classList.remove('open');
+        toast('🗑 Borrado');
+      }).catch(function (err) {
+        console.error('Error borrando jornada:', err);
+        toast('❌ No se pudo borrar. Recarga la app y vuelve a entrar.');
+      });
     }
     function addRuta() {
       var v = document.getElementById('nri').value.trim(); if (!v) return;
-      misRutas.push(v); db.ref('usuarios/' + currentUser + '/rutas').set(misRutas);
+      if (v.length > 100) { toast('⚠️ El nombre de la ruta es demasiado largo (máx. 100)'); return; }
+      misRutas.push(v); guardarRutas();
       document.getElementById('nri').value = '';
     }
-    function elimRuta(i) { misRutas.splice(i, 1); db.ref('usuarios/' + currentUser + '/rutas').set(misRutas); }
+    function elimRuta(i) { misRutas.splice(i, 1); guardarRutas(); }
+    function guardarRutas() {
+      db.ref('usuarios/' + currentUser + '/rutas').set(misRutas).catch(function (err) {
+        console.error('Error guardando rutas:', err);
+        toast('❌ No se pudieron guardar las rutas');
+      });
+    }
     function paintRutas() {
       document.getElementById('rutasL').innerHTML = misRutas.map(function (r, i) {
         return '<div class="ri"><span>' + esc(r) + '</span><button class="btn-del" onclick="elimRuta(' + i + ')">×</button></div>';
@@ -4053,9 +4093,10 @@
       function acumular(store, mat, fecha, kmVal) {
         mat = normMat(mat); // solo A-Z y 0-9: no puede colar HTML y '1513 NHR' = '1513NHR'
         if (!mat) return;
-        if (!store[mat]) store[mat] = { dias: 0, km: 0, horas: 0, ultimaFecha: '' };
+        if (!store[mat]) store[mat] = { dias: 0, diasKm: 0, km: 0, horas: 0, ultimaFecha: '' };
         var dTaco = diasT[fecha] || {};
         store[mat].dias++;
+        if (kmVal > 0) store[mat].diasKm++; // días que sí traen km (los nuevos, sin tacógrafo, no)
         store[mat].km    += kmVal;
         store[mat].horas += dTaco.hCond || 0;
         if (fecha > store[mat].ultimaFecha) store[mat].ultimaFecha = fecha;
@@ -4124,7 +4165,7 @@
         h += '<div style="overflow-x:auto;"><table class="mat-table"><thead><tr><th>Matrícula</th><th>Días</th><th>KM totales</th><th>H. cond.</th><th>Media km/día</th><th>Último uso</th></tr></thead><tbody>';
         lista.forEach(function(r) {
           var pct = Math.round(r.km / maxKm * 100);
-          var media = r.dias > 0 ? Math.round(r.km / r.dias) : 0;
+          var media = r.diasKm > 0 ? Math.round(r.km / r.diasKm) : 0;
           var fechaStr = r.ultimaFecha ? new Date(r.ultimaFecha+'T12:00:00').toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit',year:'2-digit'}) : '—';
           h += '<tr>'
             + '<td><strong style="font-family:\'Share Tech Mono\',monospace;color:' + color + ';">' + r.mat + '</strong></td>'
@@ -4426,10 +4467,17 @@
       var lines = ['Fecha,Tipo,Ruta,T1,T2,R1,R2,Obs'];
       datos.slice().sort(function (a, b) { return new Date(b.start) - new Date(a.start); }).forEach(function (e) {
         var p = e.extendedProps;
-        lines.push([e.start, p.tipo || '', p.ruta || '', p.t1 || '', p.t2 || '', p.r1 || '', p.r2 || '', (p.obs || '').replace(/,/g, ';')].join(','));
+        lines.push([e.start, p.tipo || '', p.ruta || '', p.t1 || '', p.t2 || '', p.r1 || '', p.r2 || '', p.obs || ''].map(csvCampo).join(','));
       });
       dlCSV(lines.join('\n'), 'jornadas_' + new Date().toISOString().slice(0, 10) + '.csv');
       toast('✅ CSV jornadas');
+    }
+    // Un campo de CSV: entre comillas si lleva comas, comillas o saltos de línea,
+    // y con apóstrofo delante si empieza como una fórmula de Excel.
+    function csvCampo(v) {
+      v = (v == null ? '' : String(v));
+      if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;
+      return /[",;\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
     }
     function dlCSV(csv, name) {
       var b = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
