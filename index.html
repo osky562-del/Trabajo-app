@@ -2974,9 +2974,10 @@
           document.getElementById('pinTitle').textContent = 'INTRODUCE TU CLAVE';
           document.getElementById('pinHint').textContent = 'Introduce tu clave de 4 dígitos para entrar';
         } else {
-          pinMode = 'set';
-          document.getElementById('pinTitle').textContent = 'CREA TU CLAVE (4 dígitos)';
-          document.getElementById('pinHint').textContent = 'Primera vez — elige una clave de 4 dígitos que solo tú sepas';
+          // Sin clave todavía: la pone el administrador desde su panel (así nadie
+          // puede adelantarse y crear la clave de un conductor nuevo).
+          toast('🔑 Aún no tienes clave. Pídesela al administrador.');
+          var sinPin = new Error('sin pin'); sinPin.handled = true; throw sinPin;
         }
         document.getElementById('step1').style.display = 'none';
         document.getElementById('step2').style.display = 'block';
@@ -3132,6 +3133,7 @@
         return '<div style="display:flex;align-items:center;gap:8px;padding:7px 4px;border-bottom:1px solid var(--border);">'
           + '<span style="flex:1;font-size:.8rem;">' + (esAdmin ? '🛡️ ' : '👤 ') + esc(k) + '</span>'
           + '<span style="font-size:.6rem;font-weight:700;color:' + (activo ? 'var(--ok)' : 'var(--danger)') + ';">' + (activo ? 'PERMITIDO' : 'BLOQUEADO') + '</span>'
+          + '<button class="sm-btn" onclick="admPin(\'' + k + '\')" style="font-size:.65rem;" title="Poner o cambiar su clave">🔑</button>'
           + (esAdmin ? '' :
             '<button class="sm-btn" onclick="admToggle(\'' + k + '\',' + (!activo) + ')" style="font-size:.65rem;">' + (activo ? '🚫 Bloquear' : '✅ Permitir') + '</button>'
             + '<button class="sm-btn" onclick="admBorrar(\'' + k + '\')" style="font-size:.65rem;color:var(--danger);">✕</button>')
@@ -3144,10 +3146,35 @@
       var n = inp.value.trim().toUpperCase();
       if (!n) { toast('⚠️ Escribe un nombre'); return; }
       var key = sanitizeKey(n);
+      var pin = pedirPinAdmin(key);
+      if (!pin) return;
       db.ref('usuariosPermitidos/' + key).set(true).then(function () {
+        return db.ref('usuarios/' + key + '/pin').set(pin);
+      }).then(function () {
         inp.value = '';
-        toast('✅ ' + key + ' añadido — ya puede entrar');
-      }).catch(function () { toast('⚠️ No se pudo añadir (¿reglas sin actualizar?)'); });
+        toast('✅ ' + key + ' añadido — dile su clave para que pueda entrar');
+      }).catch(function () { toast('⚠️ No se pudo añadir del todo (¿reglas sin publicar?)'); });
+    }
+
+    // Pide al admin una clave de 4 números para un conductor. Devuelve null si cancela.
+    function pedirPinAdmin(key) {
+      var pin = prompt('Clave de 4 números para ' + key + ':');
+      if (pin === null) return null;
+      pin = pin.trim();
+      if (!/^[0-9]{4}$/.test(pin)) { toast('⚠️ La clave deben ser 4 números'); return null; }
+      return pin;
+    }
+
+    // Poner o cambiar la clave de un conductor (solo admin)
+    function admPin(key) {
+      var pin = pedirPinAdmin(key);
+      if (!pin) return;
+      db.ref('usuarios/' + key + '/pin').set(pin).then(function () {
+        // Si el admin cambia la suya, re-vincular su propia sesión con la clave nueva
+        if (key === currentUser) return db.ref('userMap/' + auth.currentUser.uid).set({ u: key, p: pin });
+      }).then(function () {
+        toast('🔑 Clave de ' + key + ' cambiada');
+      }).catch(function () { toast('⚠️ No se pudo cambiar la clave (¿reglas sin publicar?)'); });
     }
 
     function admToggle(key, permitir) {
@@ -3180,6 +3207,7 @@
       tacoRef = db.ref('usuarios/' + currentUser + '/tacoDias');
       tacoRef.on('value', function (snap) {
         diasT = snap.val() || {};
+        datosListos.taco = true;
         loadCfg();
         if (document.getElementById('tab-stats').classList.contains('active')) updStats();
         document.getElementById('syncDot').textContent = '☁️';
@@ -3188,6 +3216,7 @@
       jornadasRef = db.ref('usuarios/' + currentUser + '/viajes');
       jornadasRef.on('value', function (snap) {
         var v = snap.val(); datos = v ? Object.values(v) : [];
+        datosListos.viajes = true;
         datos = datos.filter(function (d) { return d && /^\d{4}-\d{2}-\d{2}$/.test(d.start || ''); });
         if (cal) { cal.removeAllEvents(); cal.addEventSource(datos); }
         updDietas();
@@ -3226,6 +3255,10 @@
        COPIA DE SEGURIDAD
     ════════════════════════════════════════════ */
     var bkpTimer = null;
+    // Se ponen a true cuando Firebase entrega los datos; hasta entonces no hay
+    // que hacer ninguna copia (saldría vacía y pisaría la buena).
+    var datosListos = { taco: false, viajes: false };
+    function datosCargados() { return datosListos.taco && datosListos.viajes; }
 
     function crearBackupData() {
       var viajesObj = {};
@@ -3242,6 +3275,7 @@
     }
 
     function guardarBackupLocal() {
+      if (!datosCargados()) return false; // aún sin datos: no pisar la copia buena
       var bkp = crearBackupData();
       try {
         localStorage.setItem('FTP_FULL_BACKUP', JSON.stringify(bkp));
@@ -3314,6 +3348,7 @@
     }
 
     async function descargarBackup() {
+      if (!datosCargados()) { toast('⏳ Los datos aún se están cargando. Espera un momento.'); return; }
       guardarBackupLocal();
       var bkp = localStorage.getItem('FTP_FULL_BACKUP');
       // Nombre FIJO para que cada nuevo backup SOBRESCRIBA el anterior
@@ -3367,9 +3402,19 @@
       reader.onload = function (e) {
         try {
           var bkp = JSON.parse(e.target.result);
-          if (!bkp.tacoDias && !bkp.viajes) { toast('⚠️ Archivo no válido'); return; }
+          if (!bkp || typeof bkp !== 'object' || (!bkp.tacoDias && !bkp.viajes)) { toast('⚠️ Archivo no válido'); input.value = ''; return; }
+          if (bkp.usuario && bkp.usuario !== currentUser) {
+            alert('Esta copia es de ' + bkp.usuario + ', no de ' + currentUser + '. No se restaura.');
+            input.value = ''; return;
+          }
+          var nJorn = bkp.viajes ? (Array.isArray(bkp.viajes) ? bkp.viajes.length : Object.keys(bkp.viajes).length) : 0;
+          var nTaco = bkp.tacoDias ? Object.keys(bkp.tacoDias).length : 0;
+          if (nJorn === 0 && nTaco === 0) {
+            alert('Esta copia está vacía (0 jornadas). No se restaura, para no borrar tus datos.');
+            input.value = ''; return;
+          }
           var fechaTxt = bkp.fecha ? new Date(bkp.fecha).toLocaleString('es-ES') : 'desconocida';
-          if (!confirm('⚠️ Esto REEMPLAZARÁ todos tus datos actuales con los del backup (' + fechaTxt + '). ¿Continuar?')) { input.value = ''; return; }
+          if (!confirm('⚠️ Esto REEMPLAZARÁ todos tus datos actuales (' + datos.length + ' jornadas) con los de la copia del ' + fechaTxt + ' (' + nJorn + ' jornadas). ¿Continuar?')) { input.value = ''; return; }
           var ref = db.ref('usuarios/' + currentUser);
           var updates = {};
           if (bkp.tacoDias) updates['/tacoDias'] = bkp.tacoDias;
@@ -3445,7 +3490,13 @@
     //   - Si hay un handle de Chrome/Edge CON permiso vivo → escribir silencioso
     //   - En cualquier otro caso → aviso amarillo. UN solo toque tuyo
     //     descarga el fichero.
-    async function autoDescargarBackup() {
+    async function autoDescargarBackup(intento) {
+      intento = intento || 0;
+      // Esperar a que lleguen los datos de Firebase (máx. ~1 minuto)
+      if (!datosCargados()) {
+        if (intento < 30) setTimeout(function () { autoDescargarBackup(intento + 1); }, 2000);
+        return;
+      }
       guardarBackupLocal();
       var bkp = localStorage.getItem('FTP_FULL_BACKUP');
       var blob = new Blob([bkp], { type: 'application/json' });
@@ -3661,6 +3712,13 @@
       var ol = el.querySelector('.day-label'); if (ol) ol.remove();
       var od = el.querySelector('.dot-obs'); if (od) od.remove();
       var ofe = el.querySelector('.fest-dot'); if (ofe) ofe.remove();
+      el.querySelectorAll('.camera-dot').forEach(function (x) { x.remove(); });
+      // Punto de cámara: se pinta aunque el día no tenga jornada guardada
+      if (window.diasF && window.diasF[ds]) {
+        var dotF = document.createElement("span"); dotF.className = "camera-dot"; dotF.title = "📸 Fotos en la nube";
+        var top2 = el.querySelector(".fc-daygrid-day-top");
+        if (top2) { top2.style.position = "relative"; top2.appendChild(dotF); }
+      }
       var item = datos.find(function (d) { return d.start === ds; });
       if (!item || !item.extendedProps) return;
       var p = item.extendedProps, tp = p.tipo;
@@ -3677,11 +3735,6 @@
         var top = el.querySelector('.fc-daygrid-day-top');
         if (top) { top.style.position = 'relative'; top.appendChild(dot); }
       }
-      if (window.diasF && window.diasF[ds]) {
-        var dotF = document.createElement("span"); dotF.className = "camera-dot"; dotF.title = "📸 Fotos en la nube";
-        var top2 = el.querySelector(".fc-daygrid-day-top");
-        if (top2) { top2.style.position = "relative"; top2.appendChild(dotF); }
-      }
       if (p.festivo) {
         var fdot = document.createElement("span"); fdot.className = "fest-dot"; fdot.textContent = "🎉"; fdot.title = "Festivo trabajado";
         var top3 = el.querySelector(".fc-daygrid-day-top") || el.querySelector(".fc-daygrid-day-frame") || el;
@@ -3690,6 +3743,7 @@
     }
     function showDayForm(f) {
       var form = document.getElementById('dayForm'); form.classList.add('open');
+      buildSelR(); // quita opciones temporales de un día anterior
       var fdet = document.getElementById('fotosDetails');
       if (fdet && fdet.open) cargarFotos(f); else { var pg = document.getElementById('photoGrid'); if (pg) pg.innerHTML = ''; }
       document.getElementById('fdLbl').textContent = f.split('-').reverse().join('/');
@@ -3700,7 +3754,15 @@
         document.getElementById('fT2').value = ex.extendedProps.t2 || '';
         document.getElementById('fR1').value = ex.extendedProps.r1 || '';
         document.getElementById('fR2').value = ex.extendedProps.r2 || '';
-        document.getElementById('selR').value = ex.extendedProps.ruta || '';
+        // Si la ruta guardada ya no está en "Mis rutas", se añade como opción
+        // temporal para que al volver a guardar el día no se pierda.
+        var selRuta = document.getElementById('selR'), rutaGuardada = ex.extendedProps.ruta || '';
+        if (rutaGuardada && misRutas.indexOf(rutaGuardada) === -1) {
+          var optR = document.createElement('option');
+          optR.value = rutaGuardada; optR.textContent = rutaGuardada + ' (ya no está en Mis rutas)';
+          selRuta.appendChild(optR);
+        }
+        selRuta.value = rutaGuardada;
         document.getElementById('fObs').value = ex.extendedProps.obs || '';
         setFest(ex.extendedProps.festivo);
       } else {
@@ -3989,7 +4051,7 @@
       // Acumula datos por matrícula leyendo de las jornadas (datos[])
       // Los km y horas se cruzan con el tacógrafo del mismo día (diasT)
       function acumular(store, mat, fecha, kmVal) {
-        mat = (mat || '').trim().toUpperCase();
+        mat = normMat(mat); // solo A-Z y 0-9: no puede colar HTML y '1513 NHR' = '1513NHR'
         if (!mat) return;
         if (!store[mat]) store[mat] = { dias: 0, km: 0, horas: 0, ultimaFecha: '' };
         var dTaco = diasT[fecha] || {};
@@ -4114,57 +4176,80 @@
       return false;
     }
 
+    var _ocrError = null; // último fallo del lector en esta lectura: código HTTP o 'red'
+
     function analizarFotosDelDia() {
-      var fecha = currF;
+      var fecha = currF; // el día para el que se leen: si el usuario cambia de día, no se escribe
       if (!fecha) { toast('⚠️ Selecciona un día primero'); return; }
       var btn = document.getElementById('btnOcrFotos');
+      function soltarBoton() { if (btn) { btn.disabled = false; btn.textContent = '🔍 Leer matrículas de las fotos'; } }
       if (btn) { btn.disabled = true; btn.textContent = '⏳ Analizando fotos...'; }
+      _ocrError = null;
 
       var folderRef = storage.ref('fotos/' + currentUser + '/' + fecha);
       folderRef.listAll().then(function (res) {
         if (!res.items.length) {
           toast('⚠️ No hay fotos para ese día');
-          if (btn) { btn.disabled = false; btn.textContent = '🔍 Leer matrículas de las fotos del día'; }
+          soltarBoton();
           return;
         }
         toast('🔍 Analizando ' + res.items.length + ' foto(s)...');
         var urlPromesas = res.items.map(function (item) { return item.getDownloadURL(); });
 
-        Promise.all(urlPromesas).then(function (urls) {
-          // Recogemos placas de TODAS las fotos, deduplicamos, clasificamos y asignamos al final
-          var tractoras = [], remolques = [], encontradas = 0;
-
-          function procesarFoto(i) {
-            if (i >= urls.length) {
-              // Asignar: tractoras → T1/T2, remolques → R1/R2 (ya deduplicados)
-              var asign = [
-                { id: 'fT1', val: tractoras[0] }, { id: 'fT2', val: tractoras[1] },
-                { id: 'fR1', val: remolques[0] }, { id: 'fR2', val: remolques[1] }
-              ];
-              asign.forEach(function (a) {
-                if (a.val) { document.getElementById(a.id).value = a.val; encontradas++; }
-              });
-              if (btn) { btn.disabled = false; btn.textContent = '🔍 Leer matrículas de las fotos'; }
-              toast(encontradas > 0 ? '✅ ' + encontradas + ' matrícula(s) reconocida(s)' : '⚠️ No se encontraron matrículas');
-              return;
+        return Promise.all(urlPromesas).then(function (urls) {
+          // Recogemos placas de TODAS las fotos, deduplicamos y clasificamos
+          return new Promise(function (resolve) {
+            var tractoras = [], remolques = [];
+            function procesarUna(i) {
+              // Con la clave rechazada no tiene sentido seguir con el resto de fotos
+              if (i >= urls.length || _ocrError === 401 || _ocrError === 403) {
+                resolve({ tractoras: tractoras, remolques: remolques });
+                return;
+              }
+              setTimeout(function () {
+                ocrUrlMulti(urls[i]).then(function (placas) {
+                  placas.forEach(function (p) {
+                    // Deduplica: si ya está en cualquiera de los arrays, la ignoramos
+                    if (tractoras.indexOf(p) !== -1 || remolques.indexOf(p) !== -1) return;
+                    if (/^R\d/.test(p)) remolques.push(p);
+                    else tractoras.push(p);
+                  });
+                  procesarUna(i + 1);
+                }, function () { procesarUna(i + 1); });
+              }, i === 0 ? 0 : 1300);
             }
-            var delay = i === 0 ? 0 : 1300;
-            setTimeout(function () {
-              ocrUrlMulti(urls[i]).then(function (placas) {
-                placas.forEach(function (p) {
-                  // Deduplica: si ya está en cualquiera de los arrays, la ignoramos
-                  if (tractoras.indexOf(p) !== -1 || remolques.indexOf(p) !== -1) return;
-                  if (/^R\d/.test(p)) remolques.push(p);
-                  else tractoras.push(p);
-                });
-                procesarFoto(i + 1);
-              });
-            }, delay);
+            procesarUna(0);
+          });
+        }).then(function (r) {
+          soltarBoton();
+          if (currF !== fecha) {
+            toast('⚠️ Has cambiado de día: no se han escrito las matrículas del ' + fecha.split('-').reverse().join('/'));
+            return;
           }
-          procesarFoto(0);
+          // Asignar: tractoras → T1/T2, remolques → R1/R2. No se pisa lo que ya
+          // hubiera escrito en un campo (salvo que sea la misma matrícula).
+          var asign = [
+            { id: 'fT1', val: r.tractoras[0] }, { id: 'fT2', val: r.tractoras[1] },
+            { id: 'fR1', val: r.remolques[0] }, { id: 'fR2', val: r.remolques[1] }
+          ];
+          var escritas = 0, saltadas = 0;
+          asign.forEach(function (a) {
+            if (!a.val) return;
+            var campo = document.getElementById(a.id);
+            var actual = normMat(campo.value);
+            if (actual && actual !== a.val) { saltadas++; return; }
+            campo.value = a.val; escritas++;
+          });
+          if (escritas > 0) toast('✅ ' + escritas + ' matrícula(s) reconocida(s)' + (saltadas ? ' — ' + saltadas + ' campo(s) ya rellenos sin tocar' : ''));
+          else if (saltadas > 0) toast('ℹ️ Matrículas leídas, pero los campos ya estaban rellenos. Bórralos para sustituirlas.');
+          else if (_ocrError === 401 || _ocrError === 403) toast('❌ El lector rechaza la clave. Avisa al administrador.');
+          else if (_ocrError === 429) toast('❌ El lector ha agotado su cuota. Avisa al administrador.');
+          else if (_ocrError) toast('❌ El lector de matrículas ha fallado. Reinténtalo.');
+          else toast('⚠️ No se encontraron matrículas');
         });
-      }).catch(function () {
-        if (btn) { btn.disabled = false; btn.textContent = '🔍 Leer matrículas de las fotos del día'; }
+      }).catch(function (e) {
+        console.error('Error leyendo matrículas:', e);
+        soltarBoton();
         toast('⚠️ Error al acceder a las fotos');
       });
     }
@@ -4190,6 +4275,7 @@
                 .then(function () { return llamarAPI(intentos - 1); });
             }
             if (!r.ok) {
+              _ocrError = r.status;
               return r.text().then(function (t) {
                 toast('❌ API ' + r.status + ': ' + t.substring(0, 80));
                 return [];
@@ -4207,7 +4293,7 @@
               var validas = todas.filter(esMatriculaValida);
               return validas;
             });
-          }).catch(function (e) { toast('❌ Error API: ' + e.message); return []; });
+          }).catch(function (e) { _ocrError = _ocrError || 'red'; toast('❌ Error API: ' + e.message); return []; });
         }
         return llamarAPI(2);
       } else {
@@ -4470,19 +4556,23 @@
        FOTOS NUBE (FIREBASE STORAGE)
     ════════════════════════════════════════════ */
 
-    // Borra automáticamente fotos con más de 3 meses de antigüedad
-    function limpiarFotosAntiguas() {
-      if (!currentUser) return;
-      var storageRef = storage.ref('fotos/' + currentUser);
+    // Fecha (YYYY-MM-DD) a partir de la cual las fotos se conservan: 3 meses atrás
+    function corteFotos() {
       var corte = new Date();
       corte.setMonth(corte.getMonth() - 3);
-      var corteStr = corte.toLocaleDateString('en-CA'); // YYYY-MM-DD hace 3 meses
+      return corte.toLocaleDateString('en-CA');
+    }
 
-      storageRef.listAll().then(function(res) {
+    // Borra automáticamente las fotos con más de 3 meses y sus marcas del calendario
+    function limpiarFotosAntiguas() {
+      if (!currentUser) return;
+      var usuario = currentUser;
+      var corteStr = corteFotos();
+
+      storage.ref('fotos/' + usuario).listAll().then(function(res) {
         res.prefixes.forEach(function(folderRef) {
           // El nombre de la carpeta es la fecha YYYY-MM-DD
           if (folderRef.name < corteStr) {
-            // Borrar todo el contenido de la carpeta antigua
             folderRef.listAll().then(function(subRes) {
               subRes.items.forEach(function(itemRef) {
                 itemRef.delete().catch(function(e) { console.error("Error borrando foto antigua", e); });
@@ -4493,102 +4583,140 @@
       }).catch(function(err) {
         console.warn("Error limpiando fotos antiguas:", err);
       });
+
+      // Quitar también la marca "hay fotos" de esos días (calendario e historial)
+      var marcasRef = db.ref('usuarios/' + usuario + '/fechasFotos');
+      marcasRef.once('value').then(function (snap) {
+        var marcas = snap.val() || {}, borrar = {}, hay = false;
+        Object.keys(marcas).forEach(function (f) { if (f < corteStr) { borrar[f] = null; hay = true; } });
+        if (hay) return marcasRef.update(borrar);
+      }).catch(function (e) { console.warn('Error limpiando marcas de fotos:', e); });
+    }
+
+    var FOTO_MAX_BYTES = 15 * 1024 * 1024; // mismo límite que las reglas de Storage
+
+    // Comprueba que hay un día elegido y que no es tan antiguo que se borraría solo
+    function diaParaFotos() {
+      if (!currF) { toast('⚠️ Selecciona un día primero'); return null; }
+      if (currF < corteFotos()) { toast('⚠️ Ese día tiene más de 3 meses: sus fotos se borrarían solas'); return null; }
+      return currF;
+    }
+
+    function fotoValida(file) {
+      if (file.type && file.type.indexOf('image/') !== 0) { toast('⚠️ Solo se pueden subir imágenes'); return false; }
+      if (file.size >= FOTO_MAX_BYTES) { toast('⚠️ La foto pesa más de 15 MB. Hazla con menos resolución.'); return false; }
+      return true;
     }
 
     function procesarFoto(input) {
       if(!input.files || !input.files[0]) return;
-      if (!currF) { toast('⚠️ Selecciona un día primero'); input.value = ""; return; }
-      var file = input.files[0];
-      subirFotoStorage(currF, file);
+      var fecha = diaParaFotos();
+      if (fecha && fotoValida(input.files[0])) subirFotoStorage(fecha, input.files[0]);
       input.value = ""; // reset
     }
 
     function procesarFotosMultiple(input) {
       if(!input.files || !input.files.length) return;
-      if (!currF) { toast('⚠️ Selecciona un día primero'); input.value = ""; return; }
-      for(var i = 0; i < input.files.length; i++) {
-        subirFotoStorage(currF, input.files[i]);
+      var fecha = diaParaFotos();
+      if (fecha) {
+        for(var i = 0; i < input.files.length; i++) {
+          if (fotoValida(input.files[i])) subirFotoStorage(fecha, input.files[i]);
+        }
       }
       input.value = "";
     }
 
     function subirFotoStorage(fecha, file) {
       if (!currentUser) { toast("⚠️ Identifícate primero"); return; }
-      
-      var fileName = Date.now() + "_" + file.name;
-      var path = 'fotos/' + currentUser + '/' + fecha + '/' + fileName;
+
+      // Nombre sin caracteres raros (comillas, barras...) para que siempre se pueda ver y borrar
+      var nombreLimpio = (file.name || 'foto.jpg').replace(/[^A-Za-z0-9._-]/g, '_');
+      var path = 'fotos/' + currentUser + '/' + fecha + '/' + Date.now() + "_" + nombreLimpio;
       var fileRef = storage.ref(path);
-      
+      // Algunos móviles no indican el tipo de archivo: sin él las reglas lo rechazarían
+      var meta = file.type ? undefined : { contentType: 'image/jpeg' };
+
       toast("📤 Subiendo foto...");
-      fileRef.put(file).then(function(snapshot) {
+      fileRef.put(file, meta).then(function(snapshot) {
         toast("✅ Foto guardada en la nube");
         if (fecha === currF) cargarFotos(fecha);
         // También marcamos en el calendario que este día tiene fotos
         db.ref('usuarios/' + currentUser + '/fechasFotos/' + fecha).set(true);
       }).catch(function(error) {
         console.error("Error subiendo:", error);
-        toast("❌ Error al subir a la nube");
+        toast(error && error.code === 'storage/unauthorized'
+          ? "❌ Foto rechazada: solo imágenes de menos de 15 MB"
+          : "❌ Error al subir a la nube");
       });
     }
+
+    // Cada carga de la rejilla lleva un número; si llega una respuesta de una
+    // carga anterior (el usuario ya cambió de día) se descarta.
+    var fotosReq = 0;
 
     function cargarFotos(fecha) {
       var grid = document.getElementById("photoGrid");
       if(!grid) return;
-      
+      var req = ++fotosReq;
+
       if (!currentUser) {
         grid.innerHTML = '<div class="empty-msg" style="grid-column:1/-1">⚠️ Error: Usuario no identificado. Cierra sesión y entra de nuevo.</div>';
         return;
       }
 
       grid.innerHTML = '<div class="empty-msg" style="grid-column:1/-1">⏳ Buscando fotos en la nube...</div>';
-      
+
       try {
         var folderRef = storage.ref('fotos/' + currentUser + '/' + fecha);
-        
+
         folderRef.listAll().then(function(res) {
+          if (req !== fotosReq) return; // respuesta de un día anterior
           grid.innerHTML = "";
           if (res.items.length === 0) {
             grid.innerHTML = '<div class="empty-msg" style="grid-column:1/-1">No hay fotos guardadas para este día (' + fecha.split('-').reverse().join('/') + ')</div>';
             return;
           }
-          
+
           res.items.forEach(function(itemRef) {
             itemRef.getDownloadURL().then(function(url) {
+              if (req !== fotosReq) return; // el usuario ya cambió de día
               renderFotoItem(itemRef.fullPath, url, fecha);
             }).catch(function(e) {
               console.error("Error obteniendo URL:", e);
             });
           });
         }).catch(function(err) {
+          if (req !== fotosReq) return;
           console.error("Error en listAll:", err);
           var msg = err.message;
           if (err.code === 'storage/unauthorized') msg = "No tienes permiso para ver estas fotos (Revisa las reglas de Storage)";
-          grid.innerHTML = '<div class="empty-msg" style="grid-column:1/-1">❌ Error al cargar: ' + msg + '</div>';
+          grid.innerHTML = '<div class="empty-msg" style="grid-column:1/-1">❌ Error al cargar: ' + esc(msg) + '</div>';
         });
       } catch (e) {
-        grid.innerHTML = '<div class="empty-msg" style="grid-column:1/-1">❌ Error de inicialización: ' + e.message + '</div>';
+        grid.innerHTML = '<div class="empty-msg" style="grid-column:1/-1">❌ Error de inicialización: ' + esc(e.message) + '</div>';
       }
     }
 
     function renderFotoItem(fullPath, url, fecha) {
       var grid = document.getElementById("photoGrid");
       // Evitar duplicados si se llama varias veces por carga asíncrona
-      if (document.querySelector('[data-path="' + fullPath + '"]')) return;
+      var yaEsta = Array.prototype.some.call(grid.children, function (c) { return c.getAttribute("data-path") === fullPath; });
+      if (yaEsta) return;
 
-      var d = document.createElement("div"); 
+      var d = document.createElement("div");
       d.className = "photo-item";
       d.setAttribute("data-path", fullPath);
-      
-      var img = document.createElement("img"); 
+
+      var img = document.createElement("img");
       img.src = url;
       img.onclick = function() { verFotoGrande(url); };
-      
-      var btn = document.createElement("button"); 
-      btn.className = "photo-del"; 
+
+      var btn = document.createElement("button");
+      btn.className = "photo-del";
       btn.innerHTML = "×";
       btn.onclick = function() { borrarFotoStorage(fullPath, fecha); };
-      
-      d.appendChild(img); 
+
+      d.appendChild(img);
       d.appendChild(btn);
       grid.appendChild(d);
     }
@@ -4599,7 +4727,7 @@
       var fileRef = storage.ref(fullPath);
       fileRef.delete().then(function() {
         toast("🗑 Foto eliminada");
-        cargarFotos(fecha);
+        if (fecha === currF) cargarFotos(fecha);
         
         // Si no quedan más fotos, quitar la marca del calendario
         var folderRef = storage.ref('fotos/' + currentUser + '/' + fecha);
