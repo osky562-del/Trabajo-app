@@ -2623,10 +2623,10 @@
     <div class="login-brand">
       <div style="line-height:1;"><span class="ft">FURGO</span><span class="tr">TRAYLER</span></div>
       <div style="font-size: 0.85rem; color: var(--brand2); letter-spacing: 8px; margin-top: 5px; font-weight: bold;">ASTORGA</div>
-      <span class="sub">TACÓGRAFO · JORNADAS · NUBE</span>
+      <span class="sub">JORNADAS · FOTOS · NUBE</span>
     </div>
     <div class="login-deco">
-      <div class="ld"><span class="ld-i">🚛</span>TACÓ</div>
+      <div class="ld"><span class="ld-i">📸</span>FOTOS</div>
       <div class="ld"><span class="ld-i">📅</span>JORNADAS</div>
       <div class="ld"><span class="ld-i">☁️</span>NUBE</div>
       <div class="ld"><span class="ld-i">📊</span>STATS</div>
@@ -2691,133 +2691,14 @@
     </header>
 
     <div class="tab-bar">
-      <button class="tab-btn active" onclick="openTab('taco',this)"><span class="ti">⏱</span>TACÓGRAFO</button>
-      <button class="tab-btn" onclick="openTab('cal',this)"><span class="ti">📅</span>JORNADAS</button>
+      <button class="tab-btn active" onclick="openTab('cal',this)"><span class="ti">📅</span>JORNADAS</button>
       <button class="tab-btn" onclick="openTab('hist',this)"><span class="ti">📋</span>HISTORIAL</button>
       <button class="tab-btn" onclick="openTab('stats',this)"><span class="ti">📊</span>STATS</button>
       <button class="tab-btn" onclick="openTab('conf',this)"><span class="ti">⚙️</span>CONFIG</button>
     </div>
 
-    <!-- ══ TAB TACÓGRAFO ══ -->
-    <div class="tab-content active" id="tab-taco">
-      <div class="date-nav">
-        <button class="nav-btn-d" onclick="navDia(-1)">◀</button>
-        <span class="date-lbl" id="dateLbl" onclick="document.getElementById('dateJump').showPicker()" style="cursor:pointer;">HOY</span>
-        <input type="date" id="dateJump" style="position:absolute;opacity:0;pointer-events:none;width:0;height:0;" onchange="saltarADia(this.value)">
-        <button class="nav-btn-d" id="btnNext" onclick="navDia(1)">▶</button>
-        <button class="nav-btn-d" onclick="irAHoy()" style="font-size:.65rem;padding:6px 10px;margin-left:4px;">HOY</button>
-      </div>
-      <div class="week-strip" id="weekStrip"></div>
-
-      <!-- Formulario entrada del día -->
-      <div class="tcard">
-        <div class="tcard-title">🚛 Datos de la jornada</div>
-        <div class="g2">
-          <div class="tfield"><label>Hora entrada</label><input type="time" id="tIni" oninput="calcTaco()"></div>
-          <div class="tfield"><label>Hora salida</label><input type="time" id="tFin" oninput="calcTaco()"></div>
-        </div>
-        <div class="g3">
-          <div class="tfield"><label>Cond. (HH:MM)</label><div style="display:flex; gap:5px;"><input type="number" id="tHCh" placeholder="HH" style="flex:1" min="0" max="15" oninput="calcTaco()">
-              <input type="number" id="tHCm" placeholder="MM" style="flex:1" min="0" max="59" oninput="calcTaco()"></div></div>
-          <div class="tfield"><label>KM inicio</label><input type="number" id="tKI" placeholder="0" min="0"
-              oninput="calcTaco()"></div>
-          <div class="tfield"><label>KM final</label><input type="number" id="tKF" placeholder="0" min="0"
-              oninput="calcTaco()"></div>
-        </div>
-        <div style="text-align:right;margin-top:2px;">
-          <a href="#" id="togKm2" onclick="event.preventDefault();var r=document.getElementById('km2Row');var v=r.style.display==='none';r.style.display=v?'grid':'none';this.textContent=v?'▲ Ocultar 2º camión':'▼ 2º camión (noche)'" style="font-size:.65rem;color:var(--text2);text-decoration:none;">▼ 2º camión (noche)</a>
-        </div>
-        <div class="g3" id="km2Row" style="display:none;">
-          <div class="tfield" style="visibility:hidden;"></div>
-          <div class="tfield"><label>KM inicio (2º)</label><input type="number" id="tKI2" placeholder="0" min="0"
-              oninput="calcTaco()"></div>
-          <div class="tfield"><label>KM final (2º)</label><input type="number" id="tKF2" placeholder="0" min="0"
-              oninput="calcTaco()"></div>
-        </div>
-        <div class="tfield" style="margin-bottom:10px;"><label>Observaciones</label><input type="text" id="tObs"
-            placeholder="Notas opcionales..."></div>
-        <button class="btn-primary" onclick="guardarDia()">☁️ GUARDAR DÍA</button>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px;">
-          <button class="sm-btn" onclick="limpiarForm()"
-            title="Borra lo que has escrito pero NO lo que hay guardado en la nube">🧹 Limpiar campos</button>
-          <button class="sm-btn" style="color:var(--danger);border-color:rgba(255,82,82,.3);" onclick="borrarDia()"
-            title="Borra este día de la nube definitivamente">🗑 Borrar día guardado</button>
-        </div>
-      </div>
-
-      <!-- SECCIÓN FOTOS (LOCAL) -->
-      <div class="tcard">
-        <details id="fotosDetails">
-          <summary style="cursor:pointer;font-weight:600;font-size:1.05em;padding:6px 0;user-select:none;">📸 Fotos de la jornada (Nube Storage) ▾</summary>
-          <div style="margin-top:10px;">
-            <input type="file" id="fotoInput" accept="image/*" capture="camera" style="display:none" onchange="procesarFoto(this)">
-            <input type="file" id="fotoGaleriaInput" accept="image/*" multiple style="display:none" onchange="procesarFotosMultiple(this)">
-            <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
-              <button class="btn-primary" style="background: linear-gradient(135deg, var(--cr), #0288d1);flex:1;min-width:140px;" onclick="document.getElementById('fotoInput').click()">
-              📷 HACER FOTO
-              </button>
-              <button class="btn-primary" style="background: linear-gradient(135deg, #7c4dff, #448aff);flex:1;min-width:140px;" onclick="document.getElementById('fotoGaleriaInput').click()">
-              🖼️ GALERÍA
-              </button>
-            </div>
-            <div class="photo-grid" id="photoGrid"></div>
-          </div>
-        </details>
-      </div>
-
-      <!-- Resultados calculados -->
-      <div class="res-grid" id="resGrid">
-        <div class="res-card b"><div class="rc-lbl">Jornada total</div><div class="rc-val b" id="rJorn">—</div></div>
-        <div class="res-card g"><div class="rc-lbl">Conducción</div><div class="rc-val g" id="rCond">—</div></div>
-        <div class="res-card"><div class="rc-lbl">Pausa reglam.</div><div class="rc-val" id="rPausa">—</div></div>
-        <div class="res-card"><div class="rc-lbl">Otro trabajo</div><div class="rc-val" id="rOtro">—</div></div>
-        <div class="res-card b"><div class="rc-lbl">Descanso diario</div><div class="rc-val b" id="rDesc">—</div></div>
-        <div class="res-card g"><div class="rc-lbl">KM recorridos</div><div class="rc-val g" id="rKm">—</div></div>
-      </div>
-
-      <!-- Alertas -->
-      <div class="alert-box" id="alertBox"></div>
-
-      <!-- Resumen semana -->
-      <div class="tcard">
-        <div class="tcard-title">📊 Semana actual <span id="semanaRango" style="font-weight:400;font-size:.6rem;opacity:.7;"></span></div>
-        <div class="pb-group">
-          <div><div class="pb-head"><span>Conducción semanal</span><span id="pbSLbl">0h / 56h</span></div><div class="pb-track"><div class="pb-fill l0" id="pbS" style="width:0%"></div></div></div>
-          <div><div class="pb-head"><span>Conducción bisemanal</span><span id="pbQLbl">0h / 90h</span></div><div class="pb-track"><div class="pb-fill bl" id="pbQ" style="width:0%"></div></div></div>
-        </div>
-        <div style="font-size:.58rem;color:var(--text2);margin:7px 0 9px;line-height:1.35;">Semana natural (lun-dom). Cada jornada suma <b>entera</b> bajo el día que empiezas, como el tacógrafo. Para lo legal manda siempre el <b>tacógrafo</b>.</div>
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px;">
-          <div class="res-card g"><div class="rc-lbl">H. conducción</div><div class="rc-val g" id="rSH">—</div></div>
-          <div class="res-card g"><div class="rc-lbl">KM semana</div><div class="rc-val g" id="rSK">—</div></div>
-          <div class="res-card"><div class="rc-lbl">Días trab.</div><div class="rc-val" id="rSD">—</div></div>
-        </div>
-        <div style="border-top:1px solid var(--border);margin-top:11px;padding-top:4px;">
-          <div class="cuota-row">
-            <div class="cuota-lbl">🚚 Conducción 10h <small>máx. 2 por semana</small></div>
-            <div class="cuota-boxes" id="box10"></div>
-          </div>
-          <div class="cuota-row">
-            <div class="cuota-lbl">😴 Descanso reducido 9h <small>máx. 3 por semana</small></div>
-            <div class="cuota-boxes" id="boxRed"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Resumen mes -->
-      <div class="tcard">
-        <div class="tcard-title">📅 Mes actual</div>
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px;">
-          <div class="res-card g"><div class="rc-lbl">H. conducción</div><div class="rc-val g" id="rMH">—</div></div>
-          <div class="res-card g"><div class="rc-lbl">KM mes</div><div class="rc-val g" id="rMK">—</div></div>
-          <div class="res-card"><div class="rc-lbl">Días trab.</div><div class="rc-val" id="rMD">—</div></div>
-        </div>
-      </div>
-
-      <div class="sm-row"><button class="sm-btn" onclick="xCSV()">📥 CSV tacógrafo</button><button class="sm-btn" onclick="xPDF()">📄 PDF tacógrafo</button></div>
-    </div>
-
     <!-- ══ TAB JORNADAS ══ -->
-    <div class="tab-content" id="tab-cal">
+    <div class="tab-content active" id="tab-cal">
       <div class="dpl">
         <div class="prd" id="prdLbl">Periodo: —</div>
         <div class="dsts">
@@ -2841,6 +2722,18 @@
         </div>
         <button type="button" id="btnFest" class="fest-toggle" onclick="toggleFest()">🎉 Festivo trabajado</button>
         <div class="fgrp"><label class="flbl">Ruta</label><select id="selR"></select></div>
+        <details id="fotosDetails" style="margin-bottom:10px;border:1px solid var(--border);border-radius:10px;padding:4px 10px;">
+          <summary style="cursor:pointer;font-weight:600;font-size:.85rem;padding:6px 0;user-select:none;">📸 Fotos de la jornada ▾</summary>
+          <div style="margin-top:8px;">
+            <input type="file" id="fotoInput" accept="image/*" capture="camera" style="display:none" onchange="procesarFoto(this)">
+            <input type="file" id="fotoGaleriaInput" accept="image/*" multiple style="display:none" onchange="procesarFotosMultiple(this)">
+            <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+              <button type="button" class="btn-primary" style="background: linear-gradient(135deg, var(--cr), #0288d1);flex:1;min-width:120px;" onclick="document.getElementById('fotoInput').click()">📷 HACER FOTO</button>
+              <button type="button" class="btn-primary" style="background: linear-gradient(135deg, #7c4dff, #448aff);flex:1;min-width:120px;" onclick="document.getElementById('fotoGaleriaInput').click()">🖼️ GALERÍA</button>
+            </div>
+            <div class="photo-grid" id="photoGrid"></div>
+          </div>
+        </details>
         <button type="button" class="sm-btn" id="btnOcrFotos" onclick="analizarFotosDelDia()" style="width:100%;margin-bottom:4px;">🔍 Leer matrículas de las fotos</button>
         <div style="font-size:11px;color:var(--text2);text-align:center;margin-bottom:8px;line-height:1.3;">💡 Una foto separada de cada matrícula (cerca, llenando el frame)</div>
         <div class="form-grid" style="margin-bottom:9px;">
@@ -2989,6 +2882,10 @@
         <div class="add-row"><input type="text" id="admNuevo" placeholder="Nombre del nuevo conductor..."><button class="btn-add" onclick="admAddUsuario()">+</button></div>
         <div id="admLista" style="margin-top:8px;"></div>
         <div id="admAviso" style="display:none;font-size:.65rem;color:var(--warn);margin-top:8px;">⚠️ Falta actualizar las reglas en Firebase Console para activar este panel.</div>
+        <div class="panel-hd" style="margin-top:14px;">🔑 Clave lector de matrículas</div>
+        <p style="font-size:.65rem;color:var(--text2);margin-bottom:8px;">Clave de Plate Recognizer. Se guarda en Firebase y vale para todos los conductores.</p>
+        <div class="add-row"><input type="password" id="prApiKey" placeholder="Pega aquí la clave..." autocomplete="off"><button class="btn-add" onclick="savePrKey()">💾</button></div>
+        <div id="prStatus" style="font-size:.65rem;color:var(--text2);margin-top:6px;"></div>
       </div>
       <div class="panel">
         <div class="panel-hd">📐 Normativa CE 561/2006</div>
@@ -3047,9 +2944,9 @@
     var tacoRef = null, jornadasRef = null;
     var diasT = {};        // { 'YYYY-MM-DD': {horaIni,horaFin,hCond,jornMin,kmIni,kmFin,kmRec,obs} }
     var cfg = { name: '', company: '' };
-    var diaActual = new Date().toLocaleDateString('en-CA');
-    // Clave OCR integrada (Plate Recognizer) — sobreescribible vía config.js o localStorage
-    var _OCR_KEY = (typeof PR_API_KEY !== 'undefined' && PR_API_KEY) ? PR_API_KEY : '2818919adb6c421e5099bcef658600729e336500';
+    // Clave OCR (Plate Recognizer): NO va en el código. Se lee de Firebase
+    // (ajustes/prKey) al entrar y solo el admin puede cambiarla.
+    var _OCR_KEY = '';
 
     /* ════════════════════════════════════════════
        LOGIN
@@ -3311,15 +3208,11 @@
        FIREBASE — CARGA DE DATOS
     ════════════════════════════════════════════ */
     function loadUser() {
-      // Tacógrafo
+      // Datos antiguos del tacógrafo (solo lectura: alimentan las estadísticas)
       tacoRef = db.ref('usuarios/' + currentUser + '/tacoDias');
       tacoRef.on('value', function (snap) {
         diasT = snap.val() || {};
         loadCfg();
-        buildWeekStrip();
-        loadDiaForm(diaActual);
-        updSemana();
-        updMes();
         if (document.getElementById('tab-stats').classList.contains('active')) updStats();
         document.getElementById('syncDot').textContent = '☁️';
       });
@@ -3638,39 +3531,9 @@
       el.innerHTML = html;
     }
 
-    /* ════════════════════════════════════════════
-       TACÓGRAFO — NAVEGACIÓN
-    ════════════════════════════════════════════ */
-    function navDia(d) {
-      var dt = new Date(diaActual + 'T12:00:00');
-      dt.setDate(dt.getDate() + d);
-      var hoy = new Date().toLocaleDateString('en-CA');
-      if (dt.toLocaleDateString('en-CA') > hoy) return;
-      diaActual = dt.toLocaleDateString('en-CA');
-      buildWeekStrip();
-      loadDiaForm(diaActual);
-    }
-    function selDia(ds) {
-      diaActual = ds;
-      buildWeekStrip();
-      loadDiaForm(ds);
-    }
-    function saltarADia(ds) {
-      if (!ds) return;
-      var hoy = new Date().toLocaleDateString('en-CA');
-      if (ds > hoy) ds = hoy;
-      diaActual = ds;
-      buildWeekStrip();
-      loadDiaForm(ds);
-    }
-    function irAHoy() {
-      diaActual = new Date().toLocaleDateString('en-CA');
-      buildWeekStrip();
-      loadDiaForm(diaActual);
-    }
     function irAJornada(ds) {
       // Ir al calendario y abrir el formulario de ese día
-      var tabBtn = document.querySelectorAll('.tab-btn')[1]; // tab calendario
+      var tabBtn = document.querySelectorAll('.tab-btn')[0]; // tab calendario
       openTab('cal', tabBtn);
       setTimeout(function() {
         if (cal) { cal.gotoDate(ds); }
@@ -3678,253 +3541,6 @@
         showDayForm(ds);
       }, 100);
     }
-    function irATaco(ds) {
-      // Ir al tacógrafo y cargar ese día
-      var tabBtn = document.querySelectorAll('.tab-btn')[0]; // tab tacógrafo
-      openTab('taco', tabBtn);
-      saltarADia(ds);
-    }
-
-    /* ════════════════════════════════════════════
-       TACÓGRAFO — MINI SEMANA
-    ════════════════════════════════════════════ */
-    function buildWeekStrip() {
-      var dn = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
-      var hoy = new Date(); hoy.setHours(12,0,0,0);
-      var hoyStr = hoy.toLocaleDateString('en-CA');
-      var html = '';
-      // Siempre mostrar los 7 días que terminan en hoy: hoy siempre es el último (derecha)
-      for (var i = 6; i >= 0; i--) {
-        var dt = new Date(hoy); dt.setDate(hoy.getDate() - i);
-        var ds = dt.toLocaleDateString('en-CA');
-        var d = diasT[ds];
-        var cls = 'wsd'
-          + (ds === diaActual ? ' sel' : '')
-          + (d ? ' saved' : '')
-          + (ds === hoyStr ? ' today-d' : '');
-        var hStr = d && d.hCond ? hNum(d.hCond) : '—';
-        html += '<div class="' + cls + '" onclick="selDia(\'' + ds + '\')">'
-          + '<div class="wsd-n">' + dn[dt.getDay()] + '</div>'
-          + '<div class="wsd-d">' + dt.getDate() + '</div>'
-          + '<div class="wsd-h">' + hStr + '</div>'
-          + '</div>';
-      }
-      document.getElementById('weekStrip').innerHTML = html;
-      // El rango de la "Semana actual" (semana natural lunes→domingo) lo fija updSemana
-      var hoyS = new Date().toLocaleDateString('en-CA');
-      var selDt = new Date(diaActual + 'T12:00:00');
-      document.getElementById('dateLbl').textContent = diaActual === hoyS ? 'HOY' : selDt.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }).toUpperCase();
-      document.getElementById('btnNext').disabled = (diaActual >= hoyS);
-    }
-
-    /* ════════════════════════════════════════════
-       TACÓGRAFO — FORMULARIO Y CÁLCULO
-    ════════════════════════════════════════════ */
-    function loadDiaForm(ds) {
-      var d = diasT[ds] || {};
-      document.getElementById('tIni').value = d.horaIni || '';
-      document.getElementById('tFin').value = d.horaFin || '';
-      var dec = parseFloat(d.hCond) || 0;
-      var hh = Math.floor(dec);
-      var mm = Math.round((dec - hh) * 60);
-      document.getElementById('tHCh').value = hh || '';
-      document.getElementById('tHCm').value = mm || '';
-      document.getElementById('tKI').value = d.kmIni || '';
-      document.getElementById('tKF').value = d.kmFin || '';
-      document.getElementById('tKI2').value = d.kmIni2 || '';
-      document.getElementById('tKF2').value = d.kmFin2 || '';
-      var tiene2 = d.kmIni2 || d.kmFin2;
-      document.getElementById('km2Row').style.display = tiene2 ? 'grid' : 'none';
-      document.getElementById('togKm2').textContent = tiene2 ? '▲ Ocultar 2º camión' : '▼ 2º camión (noche)';
-      document.getElementById('tObs').value = d.obs || '';
-      calcTaco();
-      if(typeof cargarFotos === "function") cargarFotos(ds);
-    }
-
-        function calcTaco() {
-      var ini = document.getElementById('tIni').value;
-      var fin = document.getElementById('tFin').value;
-      var hch=parseInt(document.getElementById('tHCh').value)||0, hcm=parseInt(document.getElementById('tHCm').value)||0, hcRaw=hch+(hcm/60);
-      var ki = parseInt(document.getElementById('tKI').value) || 0;
-      var kf = parseInt(document.getElementById('tKF').value) || 0;
-      var ki2 = parseInt(document.getElementById('tKI2').value) || 0;
-      var kf2 = parseInt(document.getElementById('tKF2').value) || 0;
-
-      // Jornada
-      var jornMin = 0;
-      if (ini && fin) {
-        var a = tMin(ini), b = tMin(fin);
-        if (b < a) b += 1440;
-        jornMin = b - a;
-      }
-      var jornH = jornMin / 60;
-      var hc = isNaN(hcRaw) ? 0 : Math.min(hcRaw, jornH || hcRaw);
-
-      // Pausa reglamentaria CE 561/2006
-      var pausaMin = hc > 4.5 ? 45 : 0;
-      var pausaH = pausaMin / 60;
-
-      // Otro trabajo
-      var otroH = Math.max(0, jornH - hc - pausaH);
-
-      // Descanso
-      var descH = Math.max(0, 24 - jornH);
-
-      // KM
-      var kmRec = kf > ki ? kf - ki : 0;
-      var kmRec2 = kf2 > ki2 ? kf2 - ki2 : 0;
-      var kmTotal = kmRec + kmRec2;
-
-      // Analizar descansos semanales
-      var turnos = [];
-      for (var k in diasT) turnos.push({ dia: k, d: diasT[k] });
-      // Omitimos el día actual del historial (se sobrescribe temporalmente si hay datos visuales)
-      turnos = turnos.filter(t => t.dia !== diaActual);
-      if (ini && fin) turnos.push({ dia: diaActual, d: { horaIni: ini, horaFin: fin, hCond: hc } });
-
-      var fechas = [];
-      turnos.forEach(t => {
-        if (!t.d.horaIni || !t.d.horaFin) return;
-        var start = new Date(t.dia + 'T' + t.d.horaIni + ':00');
-        if (isNaN(start.getTime())) return;
-        var a2 = tMin(t.d.horaIni);
-        var b2 = tMin(t.d.horaFin);
-        var m = b2 < a2 ? b2 + 1440 : b2;
-        var end = new Date(start.getTime() + (m - a2) * 60000);
-        fechas.push({ start: start, end: end, hc: t.d.hCond || 0});
-      });
-      fechas.sort((x,y) => x.start - y.start);
-
-      var debeHoras = 0;
-      var ultimDesc = "Desconocido";
-      for (var i = 1; i < fechas.length; i++) {
-        var prevEnd = fechas[i-1].end;
-        var currStart = fechas[i].start;
-        if (prevEnd > currStart) continue; // solapado, descartamos
-
-        var gapH = (currStart - prevEnd) / 3600000;
-        
-        if (gapH >= 24 && gapH < 45) {
-          ultimDesc = "Reducido (" + parseFloat(gapH.toFixed(1)) + "h)";
-          debeHoras += (45 - gapH); // Genera deuda
-        } else if (gapH >= 45) {
-          ultimDesc = "Normal (" + parseFloat(gapH.toFixed(1)) + "h)";
-        }
-        
-        // La deuda se compensa sumándola a MÍNIMO un descanso diario legal de 9h
-        if (debeHoras > 0 && gapH >= (9 + debeHoras)) {
-           debeHoras = 0; // deuda compensada
-        }
-      }
-
-      // Mostrar resultados numéricos
-      var maxJ = (descH >= 9 && descH < 11) ? 15 : 13;
-      var rJornCls = jornH > maxJ ? 'r' : (jornH > 13 ? 'w' : 'b');
-      
-      sv('rJorn', jornMin > 0 ? hNum(jornH) : '—', rJornCls);
-      sv('rCond', hc > 0 ? hNum(hc) : '—', hc > 10 ? 'r' : hc > 9 ? 'w' : 'g');
-      sv('rPausa', pausaMin > 0 ? pausaMin + 'min' : 'No nec.', '');
-      sv('rOtro', otroH > 0 ? hNum(otroH) : '—', '');
-      sv('rDesc', jornMin > 0 ? hNum(descH) : '—', descH < 9 ? 'r' : descH < 11 ? 'w' : 'b');
-      sv('rKm', kmTotal > 0 ? kmTotal + ' km' + (kmRec2 > 0 ? ' (' + kmRec + '+' + kmRec2 + ')' : '') : '—', kmTotal > 0 ? 'g' : '');
-
-      // Alertas (ley de tacógrafo de España - CE 561/2006)
-      var al = [];
-      
-      // Control de Conduccion
-      if (hc > 10) al.push({ c: 'danger', i: '🚨', h: 'Exceso de conducción', b: hNum(hc) + ' conducidos. Límite absoluto extendido: 10h (máx. 2/sem).' });
-      else if (hc > 9) al.push({ c: 'warn', i: '⚠️', h: 'Conducción extendida (10h)', b: 'Ojo: gastas una conducción de 10h permitida (máx. 2 veces por sem).' });
-      
-      // Control Diario
-      if (descH < 9 && jornMin > 0) al.push({ c: 'danger', i: '🛑', h: 'Descanso diario insuficiente', b: hNum(descH) + ' de descanso. Mínimo legal: 9h (reducido).' });
-      else if (descH >= 9 && descH < 11 && jornMin > 0) al.push({ c: 'warn', i: '⚠️', h: 'Descanso diario reducido', b: hNum(descH) + ' de descanso. Máximo 3 veces entre descansos semanales.' });
-
-      // Jornada (Disponibilidad / Amplitude)
-      if (jornH > maxJ && jornMin > 0) al.push({ c: 'danger', i: '🚫', h: 'Jornada excedida', b: hNum(jornH) + ' de trabajo continuado. Con el descanso de hoy (' + hNum(descH) + '), el máximo es ' + maxJ + 'h de disponibilidad.' });
-
-      // Control Semanal
-      if (ultimDesc !== 'Desconocido' && fechas.length > 0) {
-        var msg = "Último detectado: " + ultimDesc + ". ";
-        if (debeHoras > 0) {
-          al.push({ c: 'warn', i: '⏳', h: 'Descanso Semanal: DEUDA', b: msg + "Debes compensar <strong>" + hNum(debeHoras) + "</strong> en un solo bloque, sumado a un descanso mínimo de 9h." });
-        } else {
-          al.push({ c: 'ok', i: '💤', h: 'Descansos Semanales al día', b: msg + "Todo tu descanso semanal está compensado correctamente en base al reglamento." });
-        }
-      }
-
-      // Si todo bien todo el dia legal
-      if (jornH > 0 && al.length === (ultimDesc !== 'Desconocido' ? 1 : 0)) {
-         al.unshift({ c: 'ok', i: '✅', h: 'Día dentro de los límites legales', b: 'Tu jornada de hoy (' + hNum(jornH) + ') cumple el Reglamento 561/2006.' });
-      }
-
-      // Próxima Disponibilidad
-      if (ini && fin) {
-        var aZ = tMin(ini), bZ = tMin(fin);
-        var finOffset = (bZ < aZ) ? bZ + 1440 : bZ;
-        // Obtenemos la fecha exacta del fin del turno (evitando problemas de zona horaria forzando el parse manual si es necesario, pero como usamos getTime() local está bien)
-        var arrDate = diaActual.split('-');
-        var baseDate = new Date(arrDate[0], arrDate[1] - 1, arrDate[2], 0, 0, 0); 
-        var endMs = baseDate.getTime() + finOffset * 60000;
-        
-        var d9 = new Date(endMs + 9 * 3600000);
-        var d11 = new Date(endMs + 11 * 3600000);
-        var d24 = new Date(endMs + 24 * 3600000);
-        var d45 = new Date(endMs + 45 * 3600000);
-        
-        var formatD = function(d) {
-          var ds = d.toLocaleDateString('es-ES', {weekday: 'short'});
-          var hs = d.getHours().toString().padStart(2, '0');
-          var ms = d.getMinutes().toString().padStart(2, '0');
-          return ds.charAt(0).toUpperCase() + ds.slice(1) + ' a las ' + hs + ':' + ms;
-        };
-        
-        var msgAvail = 'Diario: <strong>' + formatD(d11) + '</strong> (reducido: ' + formatD(d9) + ')<br>' + 
-                       'Semanal: <strong>' + formatD(d45) + '</strong> (reducido: ' + formatD(d24) + ')';
-        al.push({ c: 'ok', i: '🕒', h: 'Apto para reanudar marcha:', b: msgAvail });
-      }
-
-      document.getElementById('alertBox').innerHTML = al.map(function (a) {
-        return '<div class="alrt ' + a.c + '"><span style="font-size:.9rem;flex-shrink:0;margin-top:1px;">' + a.i + '</span><div><strong>' + a.h + '</strong>' + (a.b ? '<br>' + a.b : '') + '</div></div>';
-      }).join('');
-    }
-
-    function sv(id, val, cls) {
-      var el = document.getElementById(id);
-      el.textContent = val;
-      el.className = 'rc-val' + (cls ? ' ' + cls : '');
-    }
-
-    /* ════════════════════════════════════════════
-       TACÓGRAFO — GUARDAR DÍA
-    ════════════════════════════════════════════ */
-    function guardarDia() {
-      var ini = document.getElementById('tIni').value;
-      var fin = document.getElementById('tFin').value;
-      var hch = parseInt(document.getElementById('tHCh').value) || 0;
-      var hcm = parseInt(document.getElementById('tHCm').value) || 0;
-      var hc = hch + (hcm / 60);
-      var ki = parseInt(document.getElementById('tKI').value) || 0;
-      var kf = parseInt(document.getElementById('tKF').value) || 0;
-      var ki2 = parseInt(document.getElementById('tKI2').value) || 0;
-      var kf2 = parseInt(document.getElementById('tKF2').value) || 0;
-      var obs = document.getElementById('tObs').value;
-      if (!ini && !fin && !hc) { toast('⚠️ Introduce al menos hora entrada/salida o horas conducidas'); return; }
-      var jornMin = 0;
-      if (ini && fin) { var a = tMin(ini), b = tMin(fin); if (b < a) b += 1440; jornMin = b - a; }
-      var rec = { horaIni: ini, horaFin: fin, hCond: hc, jornMin: jornMin, kmIni: ki, kmFin: kf, kmRec: kf > ki ? kf - ki : 0, obs: obs, ts: Date.now() };
-      if (ki2 || kf2) { rec.kmIni2 = ki2; rec.kmFin2 = kf2; rec.kmRec2 = kf2 > ki2 ? kf2 - ki2 : 0; }
-      diasT[diaActual] = rec;
-      tacoRef.child(diaActual).set(rec).then(function () { document.getElementById('syncDot').textContent = '☁️'; }).catch(function () { document.getElementById('syncDot').textContent = '⚠️'; });
-      localStorage.setItem('ftp_backup', JSON.stringify(diasT));
-      buildWeekStrip();
-      updSemana();
-      updMes();
-      toast('☁️ Día guardado en la nube');
-    }
-
-    /* ════════════════════════════════════════════
-       TACÓGRAFO — RESÚMENES
-    ════════════════════════════════════════════ */
     /* Lunes 00:00 de la SEMANA NATURAL (lunes 00:00 → domingo 24:00) que
        contiene la fecha 'ref' (o hoy si no se pasa).
        Es la definición de "semana" del Art. 4 letra i) del Reglamento (CE)
@@ -3937,74 +3553,6 @@
       base.setDate(base.getDate() - ((base.getDay() + 6) % 7));
       return base;
     }
-    // Pinta los recuadros de cuota: 'usados' llenos con ✕ (verde), y si se
-    // supera el 'maximo' permitido, los extra salen en rojo (infracción).
-    function renderCuota(id, usados, maximo) {
-      var el = document.getElementById(id);
-      if (!el) return;
-      var html = '';
-      for (var i = 0; i < maximo; i++) {
-        var lleno = i < usados;
-        html += '<span class="cbox' + (lleno ? ' on' : '') + '">' + (lleno ? '✕' : '') + '</span>';
-      }
-      for (var j = maximo; j < usados; j++) {
-        html += '<span class="cbox exc">✕</span>';
-      }
-      el.innerHTML = html;
-    }
-    function updSemana() {
-      var hoy = new Date();
-      var lunes = getLunesSemana(hoy);
-      var semK = 0, semD = 0, dias10 = 0, diasRedDesc = 0;
-      // Km/días/cuotas por TURNO (bajo el día que empieza). La conducción (semH)
-      // va aparte con reparto a medianoche.
-      for (var dt = new Date(lunes); dt <= hoy; dt.setDate(dt.getDate() + 1)) {
-        var d = diasT[dt.toLocaleDateString('en-CA')];
-        if (d) {
-          semK += (d.kmRec || 0) + (d.kmRec2 || 0); semD++;
-          // Día de conducción ampliada a 10h (más de 9h): máx. 2 por semana (Art. 6.1)
-          if ((d.hCond || 0) > 9) dias10++;
-          // Día de descanso diario reducido (9h ≤ descanso < 11h): máx. 3 por semana (Art. 8.6)
-          if (d.jornMin) {
-            var descH = 24 - d.jornMin / 60;
-            if (descH >= 9 && descH < 11) diasRedDesc++;
-          }
-        }
-      }
-      // SEMANAL (56h) y BISEMANAL (90h): conducción por día de calendario,
-      // repartiendo los turnos de noche a medianoche (como el tacógrafo).
-      var semH = getSemH();
-      var qH = getQuincenalH();
-      renderCuota('box10', dias10, 2);
-      renderCuota('boxRed', diasRedDesc, 3);
-      // Rango de la semana natural en curso: lunes → domingo
-      var domingo = new Date(lunes); domingo.setDate(lunes.getDate() + 6);
-      var optsR = { day: 'numeric', month: 'short' };
-      var lblSem = document.getElementById('semanaRango');
-      if (lblSem) lblSem.textContent = lunes.toLocaleDateString('es-ES', optsR) + ' – ' + domingo.toLocaleDateString('es-ES', optsR);
-      document.getElementById('rSH').textContent = hNum(semH);
-      document.getElementById('rSK').textContent = semK > 0 ? semK + ' km' : '0';
-      document.getElementById('rSD').textContent = semD;
-      var sp = Math.min(100, semH / 56 * 100), qp = Math.min(100, qH / 90 * 100);
-      setPB('pbS', sp, sp < 70 ? 'l0' : sp < 88 ? 'l1' : sp < 97 ? 'l2' : 'l3');
-      document.getElementById('pbSLbl').textContent = hNum(semH) + ' / 56h';
-      setPB('pbQ', qp, qp < 70 ? 'bl' : qp < 88 ? 'l1' : 'l3');
-      document.getElementById('pbQLbl').textContent = hNum(qH) + ' / 90h';
-    }
-    function updMes() {
-      var hoy = new Date();
-      var mesH = 0, mesK = 0, mesD = 0;
-      for (var k in diasT) {
-        var dt = new Date(k + 'T12:00:00');
-        if (dt.getFullYear() === hoy.getFullYear() && dt.getMonth() === hoy.getMonth()) {
-          mesH += diasT[k].hCond || 0; mesK += (diasT[k].kmRec || 0) + (diasT[k].kmRec2 || 0); mesD++;
-        }
-      }
-      document.getElementById('rMH').textContent = hNum(mesH);
-      document.getElementById('rMK').textContent = mesK > 0 ? mesK + ' km' : '0';
-      document.getElementById('rMD').textContent = mesD;
-    }
-    function setPB(id, pct, cls) { var e = document.getElementById(id); e.style.width = pct + '%'; e.className = 'pb-fill ' + cls; }
 
     /* ════════════════════════════════════════════
        ASISTENTE REGLA DEL MINUTO (sin botones)
@@ -4186,6 +3734,8 @@
     }
     function showDayForm(f) {
       var form = document.getElementById('dayForm'); form.classList.add('open');
+      var fdet = document.getElementById('fotosDetails');
+      if (fdet && fdet.open) cargarFotos(f); else { var pg = document.getElementById('photoGrid'); if (pg) pg.innerHTML = ''; }
       document.getElementById('fdLbl').textContent = f.split('-').reverse().join('/');
       var ex = datos.find(function (e) { return e.start === f; });
       if (ex) {
@@ -4243,26 +3793,6 @@
         console.error('Error guardando jornada:', err);
         toast('❌ No se pudo guardar: ' + (err && err.message ? err.message : 'error'));
       });
-    }
-    function limpiarForm() {
-      // Solo limpia los campos del formulario, NO toca lo guardado en la nube
-      ['tIni', 'tFin', 'tHCh', 'tHCm', 'tKI', 'tKF', 'tKI2', 'tKF2', 'tObs'].forEach(function (id) {
-        document.getElementById(id).value = '';
-      });
-      calcTaco();
-      toast('🧹 Campos limpiados — los datos guardados en la nube NO se han borrado');
-    }
-    function borrarDia() {
-      var fecha = new Date(diaActual + 'T12:00:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
-      if (!diasT[diaActual]) { toast('⚠️ Este día no tiene datos guardados'); return; }
-      if (!confirm('Borrar los datos del tacografo del ' + fecha + '? Esto eliminara la jornada de la nube y no se puede deshacer.')) return;
-      delete diasT[diaActual];
-      tacoRef.child(diaActual).remove();
-      limpiarForm();
-      buildWeekStrip();
-      updSemana();
-      updMes();
-      toast('🗑 Día borrado de la nube');
     }
     function borrarJ() {
       if (!confirm('¿Borrar este día?')) return;
@@ -4377,7 +3907,6 @@
               + (p.obs ? '<div class="c-ob">💬 ' + p.obs + '</div>' : '')
               + '<div class="hist-actions">'
               + '<button class="hist-btn" onclick="irAJornada(\'' + e.start + '\')">📋 Jornada</button>'
-              + '<button class="hist-btn" onclick="irATaco(\'' + e.start + '\')">🚛 Tacógrafo</button>'
               + '</div>'
               + '</div>';
           }).join('')
@@ -4739,7 +4268,7 @@
     }
 
     function analizarFotosDelDia() {
-      var fecha = currF || diaActual;
+      var fecha = currF;
       if (!fecha) { toast('⚠️ Selecciona un día primero'); return; }
       var btn = document.getElementById('btnOcrFotos');
       if (btn) { btn.disabled = true; btn.textContent = '⏳ Analizando fotos...'; }
@@ -4795,7 +4324,7 @@
 
     // Devuelve ARRAY con todas las matrículas detectadas en la imagen
     function ocrUrlMulti(url) {
-      var apiKey = localStorage.getItem('FTP_PR_KEY') || _OCR_KEY;
+      var apiKey = _OCR_KEY;
       if (apiKey) {
         // regions=es para precisión en formato español; umbral medio para equilibrar
         // detección de placas rojas vs falsos positivos del texto del camión
@@ -4871,20 +4400,32 @@
       }
     }
 
+    // Solo el admin: guarda la clave en Firebase para todos los conductores
     function savePrKey() {
       var key = document.getElementById('prApiKey').value.trim();
-      localStorage.setItem('FTP_PR_KEY', key);
       var st = document.getElementById('prStatus');
-      if (st) st.textContent = key ? '✅ Clave guardada' : '⚠️ Sin clave — se usará Tesseract (menos preciso)';
+      db.ref('ajustes/prKey').set(key || null).then(function () {
+        toast(key ? '✅ Clave guardada para todos' : '🗑️ Clave borrada');
+      }).catch(function () {
+        if (st) st.textContent = '⚠️ No se pudo guardar (¿reglas de Firebase sin publicar?)';
+      });
     }
 
+    // Lee la clave de Firebase y la mantiene solo en memoria
     function loadPrKey() {
-      var key = localStorage.getItem('FTP_PR_KEY') || _OCR_KEY;
-      if (key && !localStorage.getItem('FTP_PR_KEY')) localStorage.setItem('FTP_PR_KEY', key);
-      var inp = document.getElementById('prApiKey');
-      if (inp) inp.value = key;
-      var st = document.getElementById('prStatus');
-      if (st) st.textContent = key ? '✅ Plate Recognizer activo' : '⚠️ Sin clave — se usará Tesseract (menos preciso)';
+      localStorage.removeItem('FTP_PR_KEY'); // limpiar la clave antigua guardada en el móvil
+      db.ref('ajustes/prKey').on('value', function (snap) {
+        _OCR_KEY = snap.val() || '';
+        var inp = document.getElementById('prApiKey');
+        if (inp && currentUser === ADMIN_KEY) inp.value = _OCR_KEY;
+        var st = document.getElementById('prStatus');
+        if (st) st.textContent = _OCR_KEY ? '✅ Plate Recognizer activo' : '⚠️ Sin clave — se usará Tesseract (menos preciso)';
+      }, function (err) {
+        console.warn('Sin acceso a la clave OCR:', err);
+        _OCR_KEY = '';
+        var st = document.getElementById('prStatus');
+        if (st) st.textContent = '⚠️ Sin acceso a la clave (¿reglas de Firebase sin publicar?)';
+      });
     }
 
     function preprocesarMatricula(img) {
@@ -4939,17 +4480,6 @@
     /* ════════════════════════════════════════════
        EXPORT
     ════════════════════════════════════════════ */
-    function xCSV() {
-      var keys = Object.keys(diasT);
-      if (!keys.length) { toast('⚠️ Sin datos del tacógrafo'); return; }
-      var lines = ['# FurgoTrayler Pro - Tacógrafo', '# Conductor: ' + (cfg.name || currentUser || '-'), '# Empresa: ' + (cfg.company || '-'), '# Exportado: ' + new Date().toLocaleDateString('es-ES'), '', 'Fecha,Entrada,Salida,H.Conduccion,Jornada,KM Ini,KM Fin,KM Rec,KM Ini 2,KM Fin 2,KM Rec 2,Obs'];
-      keys.sort().reverse().forEach(function (ds) {
-        var d = diasT[ds];
-        lines.push([ds.split('-').reverse().join('/'), d.horaIni || '', d.horaFin || '', d.hCond || 0, d.jornMin ? hNum(d.jornMin / 60) : '', d.kmIni || '', d.kmFin || '', d.kmRec || '', d.kmIni2 || '', d.kmFin2 || '', d.kmRec2 || '', (d.obs || '').replace(/,/g, ';')].join(','));
-      });
-      dlCSV(lines.join('\n'), 'tacografo_' + new Date().toISOString().slice(0, 10) + '.csv');
-      toast('✅ CSV exportado');
-    }
     function xHistCSV() {
       if (!datos.length) { toast('⚠️ Sin jornadas'); return; }
       var lines = ['Fecha,Tipo,Ruta,T1,T2,R1,R2,Obs'];
@@ -4963,47 +4493,6 @@
     function dlCSV(csv, name) {
       var b = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
       var u = URL.createObjectURL(b); var a = document.createElement('a'); a.href = u; a.download = name; a.click(); URL.revokeObjectURL(u);
-    }
-    function xPDF() {
-      try {
-        var JP = window.jspdf; if (!JP) throw new Error();
-        var doc = new JP.jsPDF();
-        doc.setFillColor(8, 12, 16); doc.rect(0, 0, 210, 26, 'F');
-        doc.setTextColor(0, 229, 160); doc.setFontSize(14); doc.setFont('helvetica', 'bold');
-        doc.text('FURGOTRAYLER PRO - TACOGRAFO', 14, 15);
-        doc.setFontSize(7); doc.setTextColor(107, 130, 160);
-        doc.text('CE 561/2006 | ' + new Date().toLocaleDateString('es-ES'), 14, 21);
-        doc.setFillColor(20, 30, 46); doc.rect(14, 30, 182, 16, 'F');
-        doc.setFontSize(7); doc.setTextColor(107, 130, 160);
-        doc.text('CONDUCTOR: ' + (cfg.name || currentUser || '—'), 18, 38);
-        doc.text('EMPRESA: ' + (cfg.company || '—'), 110, 38);
-        var y = 54;
-        doc.setFontSize(8); doc.setFont('helvetica', 'bold'); doc.setTextColor(0, 229, 160);
-        doc.text('REGISTRO DE JORNADAS', 14, y); doc.setDrawColor(0, 229, 160); doc.line(14, y + 2, 196, y + 2); y += 8;
-        doc.setFontSize(7); doc.setTextColor(107, 130, 160);
-        doc.text('FECHA', 14, y); doc.text('ENTRADA', 42, y); doc.text('SALIDA', 64, y);
-        doc.text('H.COND', 86, y); doc.text('JORNADA', 108, y); doc.text('KM', 132, y); doc.text('OBS', 152, y);
-        doc.line(14, y + 2, 196, y + 2); y += 8;
-        Object.keys(diasT).sort().reverse().forEach(function (ds, i) {
-          if (y > 270) { doc.addPage(); y = 20; }
-          if (i % 2 === 0) { doc.setFillColor(14, 21, 32); doc.rect(14, y - 4, 182, 7, 'F'); }
-          var d = diasT[ds];
-          doc.setTextColor(200, 215, 235); doc.setFont('helvetica', 'normal');
-          doc.text(ds.split('-').reverse().join('/'), 14, y);
-          doc.text(d.horaIni || '—', 42, y); doc.text(d.horaFin || '—', 64, y);
-          doc.setTextColor(0, 200, 140); doc.setFont('helvetica', 'bold');
-          doc.text(String(d.hCond || 0) + 'h', 86, y);
-          doc.setTextColor(200, 215, 235); doc.setFont('helvetica', 'normal');
-          doc.text(d.jornMin ? hNum(d.jornMin / 60) : '—', 108, y);
-          var kmTxt = (d.kmRec || 0) + (d.kmRec2 || 0); doc.text(kmTxt > 0 ? kmTxt + ' km' : '—', 132, y);
-          doc.text((d.obs || '').substring(0, 22), 152, y);
-          y += 7;
-        });
-        doc.setFontSize(6); doc.setTextColor(60, 80, 100);
-        doc.text('FurgoTrayler Pro - Uso orientativo. No sustituye al tacografo homologado.', 14, 286);
-        doc.save('tacografo_' + new Date().toISOString().slice(0, 10) + '.pdf');
-        toast('✅ PDF generado');
-      } catch (err) { console.error(err); toast('⚠️ Error PDF, usa CSV'); xCSV(); }
     }
     function xHistPDF() {
       try {
@@ -5153,15 +4642,17 @@
 
     function procesarFoto(input) {
       if(!input.files || !input.files[0]) return;
+      if (!currF) { toast('⚠️ Selecciona un día primero'); input.value = ""; return; }
       var file = input.files[0];
-      subirFotoStorage(window.diaActual, file);
+      subirFotoStorage(currF, file);
       input.value = ""; // reset
     }
 
     function procesarFotosMultiple(input) {
       if(!input.files || !input.files.length) return;
+      if (!currF) { toast('⚠️ Selecciona un día primero'); input.value = ""; return; }
       for(var i = 0; i < input.files.length; i++) {
-        subirFotoStorage(window.diaActual, input.files[i]);
+        subirFotoStorage(currF, input.files[i]);
       }
       input.value = "";
     }
@@ -5176,7 +4667,7 @@
       toast("📤 Subiendo foto...");
       fileRef.put(file).then(function(snapshot) {
         toast("✅ Foto guardada en la nube");
-        cargarFotos(fecha);
+        if (fecha === currF) cargarFotos(fecha);
         // También marcamos en el calendario que este día tiene fotos
         db.ref('usuarios/' + currentUser + '/fechasFotos/' + fecha).set(true);
       }).catch(function(error) {
@@ -5361,7 +4852,7 @@
       var det = document.getElementById('fotosDetails');
       if (det) {
         det.addEventListener('toggle', function() {
-          if (this.open) cargarFotos(window.diaActual);
+          if (this.open && currF) cargarFotos(currF);
         });
       }
     });
