@@ -2759,53 +2759,8 @@
     <!-- ══ TAB STATS ══ -->
     <div class="tab-content" id="tab-stats">
 
-      <!-- Resumen rápido del día -->
-      <details class="panel" open>
-        <summary class="panel-hd">📊 Distribución de hoy</summary>
-        <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:10px;">
-          <svg width="100" height="100" viewBox="0 0 100 100">
-            <circle cx="50" cy="50" r="38" fill="none" stroke="var(--bg4)" stroke-width="14" />
-            <circle id="da1" cx="50" cy="50" r="38" fill="none" stroke="var(--cd)" stroke-width="14" stroke-dasharray="0 239" transform="rotate(-90 50 50)" />
-            <circle id="da2" cx="50" cy="50" r="38" fill="none" stroke="var(--cr)" stroke-width="14" stroke-dasharray="0 239" transform="rotate(-90 50 50)" />
-            <circle id="da3" cx="50" cy="50" r="38" fill="none" stroke="var(--cb)" stroke-width="14" stroke-dasharray="0 239" transform="rotate(-90 50 50)" />
-            <circle id="da4" cx="50" cy="50" r="38" fill="none" stroke="var(--cw)" stroke-width="14" stroke-dasharray="0 239" transform="rotate(-90 50 50)" />
-            <text id="donutCenter" x="50" y="54" text-anchor="middle" fill="var(--text)" font-size="13" font-weight="700" font-family="Share Tech Mono, monospace">—</text>
-          </svg>
-          <div class="dl" style="flex:1;min-width:120px;">
-            <div class="dli"><div class="dld" style="background:var(--cd)"></div>Conducción<span class="dlv" id="dlD">—</span></div>
-            <div class="dli"><div class="dld" style="background:var(--cr)"></div>Descanso<span class="dlv" id="dlR">—</span></div>
-            <div class="dli"><div class="dld" style="background:var(--cb)"></div>Pausa<span class="dlv" id="dlB">—</span></div>
-            <div class="dli"><div class="dld" style="background:var(--cw)"></div>Otro trabajo<span class="dlv" id="dlW">—</span></div>
-          </div>
-        </div>
-      </details>
-
-      <!-- Límites legales -->
-      <details class="panel" open>
-        <summary class="panel-hd">⚖️ Límites legales</summary>
-        <div id="limBar" style="margin-top:10px;"></div>
-      </details>
-
-      <!-- Semana tacógrafo -->
-      <details class="panel" open>
-        <summary class="panel-hd">📅 Semana (tacógrafo)</summary>
-        <div class="wk-grid" id="wkGrid" style="margin-top:10px;"></div>
-      </details>
-
-      <!-- Estadísticas del mes -->
-      <details class="panel">
-        <summary class="panel-hd">📈 Estadísticas del mes</summary>
-        <div class="stats-grid" id="statsMonth" style="margin-top:10px;"></div>
-      </details>
-
-      <!-- Gráfico barras mensual -->
-      <details class="panel">
-        <summary class="panel-hd">📊 Últimos 30 días — Conducción diaria</summary>
-        <div class="stats-barchart" id="statsBarChart" style="margin-top:10px;"></div>
-      </details>
-
       <!-- Jornadas del periodo -->
-      <details class="panel">
+      <details class="panel" open>
         <summary class="panel-hd">🗓 Jornadas del periodo</summary>
         <div class="dsts" style="margin-top:10px;">
           <div class="dst"><span class="dst-i">☀️</span><span class="dst-v" id="stDia">0</span><span class="dst-l">DÍA</span></div>
@@ -2884,7 +2839,7 @@
         <div id="admAviso" style="display:none;font-size:.65rem;color:var(--warn);margin-top:8px;">⚠️ Falta actualizar las reglas en Firebase Console para activar este panel.</div>
         <div class="panel-hd" style="margin-top:14px;">🔑 Clave lector de matrículas</div>
         <p style="font-size:.65rem;color:var(--text2);margin-bottom:8px;">Clave de Plate Recognizer. Se guarda en Firebase y vale para todos los conductores.</p>
-        <div class="add-row"><input type="password" id="prApiKey" placeholder="Pega aquí la clave..." autocomplete="off"><button class="btn-add" onclick="savePrKey()">💾</button></div>
+        <div class="add-row"><input type="text" id="prApiKey" name="ocr-token" placeholder="Pega aquí la clave..." autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore><button class="btn-add" onclick="savePrKey()">💾</button></div>
         <div id="prStatus" style="font-size:.65rem;color:var(--text2);margin-top:6px;"></div>
       </div>
       <div class="panel">
@@ -3541,19 +3496,6 @@
         showDayForm(ds);
       }, 100);
     }
-    /* Lunes 00:00 de la SEMANA NATURAL (lunes 00:00 → domingo 24:00) que
-       contiene la fecha 'ref' (o hoy si no se pasa).
-       Es la definición de "semana" del Art. 4 letra i) del Reglamento (CE)
-       561/2006, sobre la que se calculan los límites de conducción de 56h
-       (semanal) y 90h (dos semanas consecutivas). getDay(): domingo=0..sábado=6.
-       (getDay()+6)%7 retrocede al lunes; el domingo cuenta en su propia semana. */
-    function getLunesSemana(ref) {
-      var base = ref ? new Date(ref) : new Date();
-      base.setHours(0, 0, 0, 0);
-      base.setDate(base.getDate() - ((base.getDay() + 6) % 7));
-      return base;
-    }
-
     /* ════════════════════════════════════════════
        ASISTENTE REGLA DEL MINUTO (sin botones)
        El tacógrafo graba minutos enteros: cada minuto natural cuenta como la
@@ -3917,7 +3859,7 @@
     /* ════════════════════════════════════════════
        STATS TAB
     ════════════════════════════════════════════ */
-    function updStats() { updDonut(); updLimBar(); updWkGrid(); updDietas(); updStatsMonth(); updStatsBarChart(); updStatsGlobal(); updStatsMatriculas(); }
+    function updStats() { updDietas(); updStatsGlobal(); updStatsMatriculas(); }
 
     /* ── Buscador por matrícula ── */
     function normMat(s) { return (s || '').toString().toUpperCase().replace(/\s+/g, '').trim(); }
@@ -4118,68 +4060,6 @@
 
       elTabla.innerHTML = buildTabla(listT, '🚛 Tractoras', 'var(--cd)') + buildTabla(listR, '🔗 Remolques', 'var(--cb)');
     }
-    function updDonut() {
-      var ds = new Date().toLocaleDateString('en-CA');
-      var d = diasT[ds] || {};
-      var hc = d.hCond || 0, jH = d.jornMin ? d.jornMin / 60 : 0;
-      var pH = hc > 4.5 ? 0.75 : 0, oH = Math.max(0, jH - hc - pH), dH = Math.max(0, 24 - jH);
-      var tot = hc + pH + oH + dH || 1, c = 2 * Math.PI * 38, off = 0;
-      [[hc, 'da1'], [dH, 'da2'], [pH, 'da3'], [oH, 'da4']].forEach(function (x) {
-        var dash = (x[0] / tot) * c, el = document.getElementById(x[1]);
-        el.setAttribute('stroke-dasharray', dash + ' ' + c); el.setAttribute('stroke-dashoffset', -off); off += dash;
-      });
-      document.getElementById('dlD').textContent = hNum(hc);
-      document.getElementById('dlR').textContent = hNum(dH);
-      document.getElementById('dlB').textContent = hNum(pH);
-      document.getElementById('dlW').textContent = hNum(oH);
-      document.getElementById('donutCenter').textContent = jH > 0 ? hNum(jH) : '—';
-    }
-    function updStatsMonth() {
-      var hoy = new Date(), y = hoy.getFullYear(), m = hoy.getMonth();
-      var totalH = 0, totalK = 0, totalJ = 0, dias = 0, maxH = 0, maxJ = 0, maxKday = 0;
-      for (var k in diasT) {
-        var dt = new Date(k + 'T12:00:00');
-        if (dt.getFullYear() === y && dt.getMonth() === m) {
-          var e = diasT[k];
-          var hc = e.hCond || 0, jm = e.jornMin || 0, km = (e.kmRec || 0) + (e.kmRec2 || 0);
-          totalH += hc; totalK += km; totalJ += jm; dias++;
-          if (hc > maxH) maxH = hc;
-          if (jm > maxJ) maxJ = jm;
-          if (km > maxKday) maxKday = km;
-        }
-      }
-      var avgH = dias > 0 ? totalH / dias : 0;
-      var avgJ = dias > 0 ? (totalJ / dias / 60) : 0;
-      var html = '';
-      html += '<div class="stat-card accent"><div class="sc-label">Horas conducidas</div><div class="sc-value">' + hNum(totalH) + '</div><div class="sc-sub">en ' + dias + ' días registrados</div></div>';
-      html += '<div class="stat-card info"><div class="sc-label">KM recorridos</div><div class="sc-value">' + totalK.toLocaleString() + '</div><div class="sc-sub">este mes</div></div>';
-      html += '<div class="stat-card"><div class="sc-label">Media conducción/día</div><div class="sc-value">' + hNum(avgH) + '</div><div class="sc-sub">de ' + dias + ' días</div></div>';
-      html += '<div class="stat-card"><div class="sc-label">Media jornada/día</div><div class="sc-value">' + hNum(avgJ) + '</div><div class="sc-sub">de ' + dias + ' días</div></div>';
-      html += '<div class="stat-card warn"><div class="sc-label">Máx. conducción 1 día</div><div class="sc-value">' + hNum(maxH) + '</div><div class="sc-sub">récord del mes</div></div>';
-      html += '<div class="stat-card purple"><div class="sc-label">Máx. jornada 1 día</div><div class="sc-value">' + hNum(maxJ / 60) + '</div><div class="sc-sub">récord del mes</div></div>';
-      document.getElementById('statsMonth').innerHTML = html;
-    }
-    function updStatsBarChart() {
-      var html = '', maxV = 9;
-      for (var i = 29; i >= 0; i--) {
-        var dt = new Date(); dt.setDate(dt.getDate() - i);
-        var ds = dt.toLocaleDateString('en-CA');
-        var d = diasT[ds] || {};
-        var hc = d.hCond || 0;
-        if (hc > maxV) maxV = hc;
-      }
-      for (var j = 29; j >= 0; j--) {
-        var dt2 = new Date(); dt2.setDate(dt2.getDate() - j);
-        var ds2 = dt2.toLocaleDateString('en-CA');
-        var d2 = diasT[ds2] || {};
-        var hc2 = d2.hCond || 0;
-        var pct = maxV > 0 ? Math.max(hc2 > 0 ? 3 : 0, (hc2 / maxV) * 100) : 0;
-        var over = hc2 > 9 ? ' over' : '';
-        var tip = ds2.slice(5) + ': ' + hNum(hc2);
-        html += '<div class="sbc-bar' + over + '" style="height:' + pct + '%" data-tip="' + tip + '"></div>';
-      }
-      document.getElementById('statsBarChart').innerHTML = html;
-    }
     function updStatsGlobal() {
       var totalH = 0, totalK = 0, totalDias = 0, maxH = 0, maxK = 0, maxJorn = 0, fechaMax = '';
       for (var k in diasT) {
@@ -4200,58 +4080,6 @@
       html += '<div class="stat-card"><div class="sc-label">Total jornadas</div><div class="sc-value">' + totalJornadas + '</div><div class="sc-sub">registradas en calendario</div></div>';
       document.getElementById('statsGlobal').innerHTML = html;
     }
-    function updLimBar() {
-      var ds = new Date().toLocaleDateString('en-CA');
-      var d = diasT[ds] || {};
-      var hc = d.hCond || 0, jH = d.jornMin ? d.jornMin / 60 : 0;
-      var dH = Math.max(0, 24 - jH), semH = getSemH();
-      var items = [{ l: 'Cond. diaria', v: hc, m: 9 }, { l: 'Jornada total', v: jH, m: 13 }, { l: 'Descanso', v: dH, m: 11 }, { l: 'Cond. semanal', v: semH, m: 56 }];
-      document.getElementById('limBar').innerHTML = items.map(function (it) {
-        var p = Math.min(100, it.v / it.m * 100), c = p < 70 ? 'l0' : p < 88 ? 'l1' : p < 97 ? 'l2' : 'l3';
-        return '<div class="bci"><div class="bch"><span>' + it.l + '</span><span>' + Math.round(p) + '%</span></div><div class="bct"><div class="bcf ' + c + '" style="width:' + p + '%"></div></div></div>';
-      }).join('');
-    }
-    function updWkGrid() {
-      var dn = ['D', 'L', 'M', 'X', 'J', 'V', 'S'], html = '';
-      var hoy = new Date(); hoy.setHours(0, 0, 0, 0);
-      var inicio = getLunesSemana(hoy); // lunes de la semana natural actual
-      var dias = Math.round((hoy - inicio) / 86400000) + 1;
-      if (dias < 1) dias = 1;
-      if (dias > 7) dias = 7;
-      for (var i = 0; i < dias; i++) {
-        var dt = new Date(inicio); dt.setDate(inicio.getDate() + i);
-        var d = diasT[dt.toLocaleDateString('en-CA')] || {};
-        var hc = d.hCond || 0, jH = d.jornMin ? d.jornMin / 60 : 0, pH = hc > 4.5 ? 0.75 : 0, oH = Math.max(0, jH - hc - pH), mx = 13;
-        function mkS(v, c) { return v > 0 ? '<div class="wds" style="height:' + Math.round(v / mx * 40) + 'px;background:' + c + '"></div>' : ''; }
-        html += '<div class="wday"><div class="wdn">' + dn[dt.getDay()] + ' ' + dt.getDate() + '</div><div class="wdbs">' + mkS(oH, 'var(--cw)') + mkS(pH, 'var(--cb)') + mkS(hc, 'var(--cd)') + '</div><div class="wdt">' + (jH > 0 ? hNum(jH) : '-') + '</div></div>';
-      }
-      document.getElementById('wkGrid').innerHTML = html;
-    }
-    // Conducción de la SEMANA NATURAL actual (lunes → domingo). Límite legal 56h.
-    // El tacógrafo (contador VDO/DTCO) cuenta cada JORNADA entera (un turno de
-    // noche es un solo valor aunque pille dos días) y la suma a la semana natural
-    // bajo el día en que empieza. NO se parte a medianoche. (CE 561/2006 art.4 k/i;
-    // Reglamento Ejec. UE 2016/799). Por eso sumamos hCond entero por turno.
-    function getSemH() {
-      var hoy = new Date(), lunes = getLunesSemana(hoy), total = 0;
-      for (var dt = new Date(lunes); dt <= hoy; dt.setDate(dt.getDate() + 1)) {
-        var d = diasT[dt.toLocaleDateString('en-CA')];
-        if (d) total += d.hCond || 0;
-      }
-      return total;
-    }
-    // Conducción BISEMANAL: semana natural anterior completa + semana actual.
-    // Límite legal 90h en dos semanas consecutivas (Art. 6.3 CE 561/2006).
-    function getQuincenalH() {
-      var hoy = new Date(), lunesAnt = getLunesSemana(hoy), total = 0;
-      lunesAnt.setDate(lunesAnt.getDate() - 7); // retroceder a la semana anterior
-      for (var dt = new Date(lunesAnt); dt <= hoy; dt.setDate(dt.getDate() + 1)) {
-        var d = diasT[dt.toLocaleDateString('en-CA')];
-        if (d) total += d.hCond || 0;
-      }
-      return total;
-    }
-
     /* ════════════════════════════════════════════
        OCR — RECONOCIMIENTO DE MATRÍCULAS
     ════════════════════════════════════════════ */
@@ -4404,6 +4232,13 @@
     function savePrKey() {
       var key = document.getElementById('prApiKey').value.trim();
       var st = document.getElementById('prStatus');
+      // Las claves de Plate Recognizer son 40 caracteres hexadecimales. Así se
+      // evita guardar por error otra cosa (p. ej. algo autorrellenado por el navegador).
+      if (key && !/^[0-9a-f]{40}$/i.test(key)) {
+        toast('⚠️ Eso no parece una clave de Plate Recognizer');
+        if (st) st.textContent = '⚠️ No guardada: la clave debe tener 40 caracteres (letras a-f y números)';
+        return;
+      }
       db.ref('ajustes/prKey').set(key || null).then(function () {
         toast(key ? '✅ Clave guardada para todos' : '🗑️ Clave borrada');
       }).catch(function () {
@@ -4416,10 +4251,11 @@
       localStorage.removeItem('FTP_PR_KEY'); // limpiar la clave antigua guardada en el móvil
       db.ref('ajustes/prKey').on('value', function (snap) {
         _OCR_KEY = snap.val() || '';
+        if (_OCR_KEY && !/^[0-9a-f]{40}$/i.test(_OCR_KEY)) _OCR_KEY = ''; // valor guardado no válido: ignorarlo
         var inp = document.getElementById('prApiKey');
         if (inp && currentUser === ADMIN_KEY) inp.value = _OCR_KEY;
         var st = document.getElementById('prStatus');
-        if (st) st.textContent = _OCR_KEY ? '✅ Plate Recognizer activo' : '⚠️ Sin clave — se usará Tesseract (menos preciso)';
+        if (st) st.textContent = _OCR_KEY ? '✅ Plate Recognizer activo' : (snap.val() ? '⚠️ La clave guardada no es válida — pega la correcta' : '⚠️ Sin clave — se usará Tesseract (menos preciso)');
       }, function (err) {
         console.warn('Sin acceso a la clave OCR:', err);
         _OCR_KEY = '';
